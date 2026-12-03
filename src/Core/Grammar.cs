@@ -16,13 +16,21 @@ namespace GPSR.Core {
       x => x.Pop() + x.Pop()
       , 2, "+", "Addition");
     public static Function Subtraction = new Function(
-      x => x.Pop() - x.Pop()
+      x => {
+        double right = x.Pop(); // top of the stack = right operand
+        double left = x.Pop();
+        return left - right;
+      }
       , 2, "-", "Subtraction");
     public static Function Multiplication = new Function(
       x => x.Pop() * x.Pop()
       , 2, "*", "Multiplication");
     public static Function Division = new Function(
-      x => x.Pop() / x.Pop() // insecure, possibly delivers NaNs
+      x => {
+        double denominator = x.Pop(); // top of the stack = right operand
+        double numerator = x.Pop();
+        return numerator / denominator; // insecure, possibly delivers NaNs
+      }
       , 2, "/", "Division");
     public static Function ProtectedDivision = new Function(
       x => {
