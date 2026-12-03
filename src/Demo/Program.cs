@@ -1,20 +1,16 @@
 ﻿using GPSR.Data;
 using GPSR.Utils;
 using GPSR.Core;
-using System.Diagnostics;
 using GPSR.Core.Operators;
+using System.Diagnostics;
 
-namespace GPSR.Runner {
+namespace GPSR.Demo {
   public class Program {
     public static void Main(string[] args) {
       const int dataSeed = -1;
       const int algorithmSeed = -1;
       var dataRng = new FastRandom(dataSeed);
       var algorithmRng = new FastRandom(algorithmSeed);
-
-      // --- setup sample data set "resinet"
-      //var targetVariable = Resinet_TargetVariable_PvProduction;
-      //var inputVariables = InputVariables["Resinet_BasicVariableSet_PvProduction"];
 
       // --- setup sample data set "geotorus"
       var targetVariable = GeoTorus_TargetVariable_Volume;
@@ -25,9 +21,7 @@ namespace GPSR.Runner {
         .Select((x, i) => new { Item = x, Index = i })
         .ToDictionary(x => x.Item, x => x.Index);
 
-      //DataSet ds = ProtoDataReader.ReadDataset_Numeric(rng, Datasets["Resinet"], allVariables);
       DataSet ds = ProtoDataReader.ReadDataset_Numeric(dataRng, Datasets["GeoTorusLarge"], allVariables);      
-
       var dds = ds.GetDoubleSet();
       var variableLimitDict = new Dictionary<string, Tuple<double, double>>();
 
@@ -166,9 +160,7 @@ namespace GPSR.Runner {
     {
        { "Resinet", @"..\..\..\sample-data\resinet.csv" }
       ,{ "GeoTorus", @"..\..\..\sample-data\geo-torus.csv" }
-      ,{ "GeoTorusLarge", @"..\..\..\sample-data\geo-torus-large.csv" }
-      ,{ "SinglePoint", @"..\..\..\sample-data\single-point.csv" }
-      ,{ "SomePoints", @"..\..\..\sample-data\some-points.csv" }      
+      ,{ "GeoTorusLarge", @"..\..\..\sample-data\geo-torus-large.csv" }  
     };
 
     public static Dictionary<string, List<string>> InputVariables = new Dictionary<string, List<string>>()
