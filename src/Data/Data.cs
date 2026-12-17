@@ -3,24 +3,24 @@ using System.Collections;
 
 namespace GPSR.Data {
 
-  public interface ISource : ICloneable {
+  public interface IDataSource : ICloneable {
     string Id { get; set; }
     string ParentId { get; set; }
   }
 
-  public abstract class Source : ISource {
+  public abstract class DataSource : IDataSource {
     public string Id { get; set; }
 
     public string ParentId { get; set; }
 
-    public Source() { }
+    public DataSource() { }
 
-    public Source(Source source) {
+    public DataSource(DataSource source) {
       Id = source.Id;
       ParentId = source.ParentId;
     }
 
-    public Source(string id, string parentId) {
+    public DataSource(string id, string parentId) {
       Id = id;
       ParentId = parentId;
     }
@@ -28,7 +28,7 @@ namespace GPSR.Data {
     public abstract object Clone();
   }
 
-  public class DataSet : Source {
+  public class DataSet : DataSource {
 
     public string Name { get; set; }
     public string Description { get; set; }
@@ -153,7 +153,7 @@ namespace GPSR.Data {
     DateTime
   }
 
-  public interface ISeries : ISource {
+  public interface ISeries : IDataSource {
     string Name { get; set; }
     IList Values { get; set; }
 
@@ -162,7 +162,7 @@ namespace GPSR.Data {
     Type ListType { get; }
   }
 
-  public class Series<T> : Source, ISeries {
+  public class Series<T> : DataSource, ISeries {
 
     public string Name { get; set; }
 
@@ -222,5 +222,21 @@ namespace GPSR.Data {
     public int RowCount { get; set; }
     public int TargetIndex { get; set; }
     //public int[] InputIndicies { get; set; }
+  }
+
+  public class DataBuffer {
+    public DataRecord Record { get; set; }
+    public int CurrentIndex { get; set; }
+    public int BatchSize { get; set; }
+
+    public DataBuffer(DataRecord record, int batchSize) {
+      Record = record;
+      CurrentIndex = 0;
+      BatchSize = batchSize;
+    }
+  }
+
+  public class DataStream {
+
   }
 }

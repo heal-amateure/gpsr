@@ -13,6 +13,11 @@
     <ProjectReference Include="..\Data\Data.csproj" />
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Utils\Utils.csproj" />
+    <ProjectReference Include="..\Llm\Llm.csproj" />
   </ItemGroup>
+
+	<ItemGroup>
+		<None Update="sample-data\**" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
 
 </Project>

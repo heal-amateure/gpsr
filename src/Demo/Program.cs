@@ -2,6 +2,7 @@
 using GPSR.Utils;
 using GPSR.Core;
 using GPSR.Core.Operators;
+using GPSR.Llm;
 using System.Diagnostics;
 
 namespace GPSR.Demo {
@@ -15,20 +16,20 @@ namespace GPSR.Demo {
       // --- setup sample data set "geotorus"
       var targetVariable = GeoTorus_TargetVariable_Volume;
       var inputVariables = InputVariables["GeoTorus_Volume"];
-    
+
       var allVariables = inputVariables.Append(targetVariable).ToList();
       var variableIndices = allVariables
         .Select((x, i) => new { Item = x, Index = i })
         .ToDictionary(x => x.Item, x => x.Index);
 
-      DataSet ds = ProtoDataReader.ReadDataset_Numeric(dataRng, Datasets["GeoTorusLarge"], allVariables);      
+      DataSet ds = ProtoDataReader.ReadDataset_Numeric(dataRng, Datasets["GeoTorusLarge"], allVariables);
       var dds = ds.GetDoubleSet();
       var variableLimitDict = new Dictionary<string, Tuple<double, double>>();
 
       foreach (var s in dds) {
         var min = s.Value.Values.Min();
         var max = s.Value.Values.Max();
-        variableLimitDict.Add(s.Value.Name, Tuple.Create(min, max)); 
+        variableLimitDict.Add(s.Value.Name, Tuple.Create(min, max));
       }
 
 
@@ -41,7 +42,7 @@ namespace GPSR.Demo {
         inputVariables: inputVariables,
         optimizationTargets: new HashSet<string> { targetVariable, OptimizationTarget.Complexity },
         metric: EvaluationMetric.NMSE,
-        optimizationDirection: OptimizationDirection.Minimize        
+        optimizationDirection: OptimizationDirection.Minimize
       );
       modelingTask.VariableLimitsDict = sds.GetDoubleSetLimits();
 
@@ -53,7 +54,7 @@ namespace GPSR.Demo {
         symbolCount: 25,
         nestingDepth: 8,
         crossoverRate: 0.9,
-        mutationRate: 0.25,        
+        mutationRate: 0.25,
         elites: 1);
 
       // --- configure gp symbol set (grammar)
@@ -84,6 +85,32 @@ namespace GPSR.Demo {
       alg.Crossover = Crossing.Cross;
       alg.Mutators = [Mutation.MutateReplaceSubtree, Mutation.MutateTerminateSubtree];
       alg.Evaluate = Evaluation.EvaluateProgram;
+
+
+      if (alg.PerformVariation) {
+
+        // --- optional: LLM-based population variation (NSGA-II only)
+        //     As soon as alg.PopulationVariator is set, Fit() runs RunNSGAIIWithVariation instead of
+        //     RunNSGAII; leave it null (comment out the assignment) for plain NSGA-II.
+        //     part (a): LlmPopulationVariator.VariateAsync runs in the background after a generation
+        //     part (b): Variation.InjectFromPool (default) injects ~5% of the offspring from its result
+        //     The client is configured via LLM_PROVIDER / LLM_MODEL / <PROVIDER>_API_KEY.
+        using var llmHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+        using var llm = ChatClientFactory.Create(LlmSettings.FromEnvironment(), llmHttp);
+        var variator = new LlmPopulationVariator(llm, new LlmVariatorOptions {
+          BatchSize = 50,
+          MaxRequests = 40, // cost guard for the whole run
+          DomainKnowledge = "V is the volume of a torus with tube radius r and ring radius R.",
+          SeedSubformulas = ["r r *", "R pi"],
+          AvoidOverrepresented = true,
+          Log = Console.WriteLine
+        });
+      }
+      //alg.PopulationVariator = variator.VariateAsync;
+      //alg.VariationInjector = Variation.InjectFromPool;
+      //alg.VariationInjectionRate = 0.05;
+      //alg.VariationMaxAge = -1;
+      //alg.WaitForPopulationVariation = false;    
 
 
       // --- configure algorithm options
@@ -156,11 +183,14 @@ namespace GPSR.Demo {
 
     // =============================================================================================    
 
+    private static string DataPath(string file) =>
+      Path.Combine(AppContext.BaseDirectory, "sample-data", file);
+
     public static Dictionary<string, string> Datasets = new Dictionary<string, string>()
     {
-       { "Resinet", @"..\..\..\sample-data\resinet.csv" }
-      ,{ "GeoTorus", @"..\..\..\sample-data\geo-torus.csv" }
-      ,{ "GeoTorusLarge", @"..\..\..\sample-data\geo-torus-large.csv" }  
+      { "Resinet", DataPath("resinet.csv") }
+      ,{ "GeoTorus", DataPath("geo-torus.csv") }
+      ,{ "GeoTorusLarge", DataPath("geo-torus-large.csv") }
     };
 
     public static Dictionary<string, List<string>> InputVariables = new Dictionary<string, List<string>>()
