@@ -1,4 +1,5 @@
-﻿using GPSR.Data;
+﻿using GPSR.Core.Algorithms;
+using GPSR.Data;
 using GPSR.Utils;
 using System;
 using System.Collections.Generic;
@@ -9,7 +10,7 @@ namespace GPSR.Core.Operators {
 
     public static Tuple<RPN<Symbol>, double> OptimizeConstantsViaEvolutionStrategy(Algorithm pgp, RPN<Symbol> program, Task task, DataRecord data) {
       var p = program.CloneDeep();
-      double pFit = pgp.Evaluate(pgp, p, task, data);
+      double pFit = pgp.Configuration.Evaluate(pgp, p, task, data);
 
       // Keep a separate "best" value array; pNew tracks the running best program.
       var pNew = p.CloneDeepWithResults();
@@ -26,7 +27,7 @@ namespace GPSR.Core.Operators {
       const double paramMax = 1e6;
       int[] executionOrder = Enumerable.Range(0, constants.Length).ToArray();
 
-      for (int g = 0; g < pgp.OptimizationIterations; g++) {
+      for (int g = 0; g < pgp.Configuration.OptimizationIterations; g++) {
         executionOrder = executionOrder.ShuffleFisherYates(pgp.Rng).ToArray();
         for (int i = 0; i < indices.Length; i++) {
           var idx = executionOrder[i];
@@ -38,7 +39,7 @@ namespace GPSR.Core.Operators {
 
           // --- Cause 2 fix: mutate in-place, evaluate, then restore ---
           UpdateConstant(pNew, constantMutated, indices[idx]);
-          var pMutatedFit = pgp.Evaluate(pgp, pNew, task, data);
+          var pMutatedFit = pgp.Configuration.Evaluate(pgp, pNew, task, data);
 
           if (!double.IsNaN(pMutatedFit) && task.Score.IsBetter(pMutatedFit, pNewFit)) {
             constantsNew[idx] = constantMutated;
@@ -53,7 +54,7 @@ namespace GPSR.Core.Operators {
       }
 
       // Final sanity check and swap
-      pNewFit = pgp.Evaluate(pgp, pNew, task, data);
+      pNewFit = pgp.Configuration.Evaluate(pgp, pNew, task, data);
       if (task.Score.IsBetter(pNewFit, pFit)) {
         p = pNew;
         pFit = pNewFit;
@@ -63,7 +64,7 @@ namespace GPSR.Core.Operators {
 
     public static Tuple<RPN<Symbol>, double> OptimizeConstants(Algorithm pgp, RPN<Symbol> program, Task task, DataRecord data) {
       var p = program.CloneDeep();
-      double pFit = pgp.Evaluate(pgp, p, task, data);
+      double pFit = pgp.Configuration.Evaluate(pgp, p, task, data);
 
       var constAndIdx = ParseConstants(p);
       double[] constants = constAndIdx.Item1;
@@ -74,7 +75,7 @@ namespace GPSR.Core.Operators {
 
       const double h = 1e-4;
       const double learningRate = 0.01;
-      int maxIterations = pgp.OptimizationIterations;
+      int maxIterations = pgp.Configuration.OptimizationIterations;
       const double gradClip = 1e3;
       const double paramMax = 1e6;
       double gradientSign = task.Score.Direction == OptimizationDirection.Maximize ? 1.0 : -1.0;
@@ -87,10 +88,10 @@ namespace GPSR.Core.Operators {
           double orig = constants[i];
 
           UpdateConstant(p, orig + h, constIndices[i]);
-          double fPlus = pgp.Evaluate(pgp, p, task, data);
+          double fPlus = pgp.Configuration.Evaluate(pgp, p, task, data);
 
           UpdateConstant(p, orig - h, constIndices[i]);
-          double fMinus = pgp.Evaluate(pgp, p, task, data);
+          double fMinus = pgp.Configuration.Evaluate(pgp, p, task, data);
 
           // Restore original value
           UpdateConstant(p, orig, constIndices[i]);
@@ -105,7 +106,7 @@ namespace GPSR.Core.Operators {
           constants[i] = Math.Clamp(constants[i] + gradientSign * learningRate * gradient[i], -paramMax, paramMax);
 
         UpdateConstants(p, constants, constIndices);
-        double newFit = pgp.Evaluate(pgp, p, task, data);
+        double newFit = pgp.Configuration.Evaluate(pgp, p, task, data);
 
         if (!double.IsNaN(newFit) && task.Score.IsBetter(newFit, pFit)) {
           pFit = newFit;
@@ -119,13 +120,13 @@ namespace GPSR.Core.Operators {
 
       // Re-evaluate with the final constants so that all stored metrics
       // (PearsonR, NMSE, LD, TrueResults, EstimatedResults) are consistent.
-      pFit = pgp.Evaluate(pgp, p, task, data);
+      pFit = pgp.Configuration.Evaluate(pgp, p, task, data);
       return Tuple.Create(p, pFit);
     }
 
     public static Tuple<RPN<Symbol>, double> OptimizeCoefficientsAndConstants(Algorithm pgp, RPN<Symbol> program, Task task, DataRecord data) {
       var p = program.CloneDeep();
-      double pFit = pgp.Evaluate(pgp, p, task, data);
+      double pFit = pgp.Configuration.Evaluate(pgp, p, task, data);
 
       var constAndIdx = ParseConstants(p);
       var coefAndIdx = ParseCoefficients(p);
@@ -140,7 +141,7 @@ namespace GPSR.Core.Operators {
 
       const double h = 1e-4;
       const double learningRate = 0.01;
-      int maxIterations = pgp.OptimizationIterations;
+      int maxIterations = pgp.Configuration.OptimizationIterations;
       const double gradClip = 1e3;
       const double paramMax = 1e6;
       double gradientSign = task.Score.Direction == OptimizationDirection.Maximize ? 1.0 : -1.0;
@@ -153,9 +154,9 @@ namespace GPSR.Core.Operators {
           if (i < constants.Length) {
             double orig = constants[i];
             UpdateConstant(p, orig + h, constIndices[i]);
-            double fPlus = pgp.Evaluate(pgp, p, task, data);
+            double fPlus = pgp.Configuration.Evaluate(pgp, p, task, data);
             UpdateConstant(p, orig - h, constIndices[i]);
-            double fMinus = pgp.Evaluate(pgp, p, task, data);
+            double fMinus = pgp.Configuration.Evaluate(pgp, p, task, data);
             UpdateConstant(p, orig, constIndices[i]); // restore
             if (double.IsNaN(fPlus) || double.IsNaN(fMinus)) continue;
             gradient[i] = Math.Clamp((fPlus - fMinus) / (2.0 * h), -gradClip, gradClip);
@@ -163,9 +164,9 @@ namespace GPSR.Core.Operators {
             int ci = i - constants.Length;
             double orig = coefficients[ci];
             UpdateCoefficient(p, orig + h, coefIndices[ci]);
-            double fPlus = pgp.Evaluate(pgp, p, task, data);
+            double fPlus = pgp.Configuration.Evaluate(pgp, p, task, data);
             UpdateCoefficient(p, orig - h, coefIndices[ci]);
-            double fMinus = pgp.Evaluate(pgp, p, task, data);
+            double fMinus = pgp.Configuration.Evaluate(pgp, p, task, data);
             UpdateCoefficient(p, orig, coefIndices[ci]); // restore
             if (double.IsNaN(fPlus) || double.IsNaN(fMinus)) continue;
             gradient[i] = Math.Clamp((fPlus - fMinus) / (2.0 * h), -gradClip, gradClip);
@@ -186,7 +187,7 @@ namespace GPSR.Core.Operators {
         // Apply updated parameters in-place and evaluate
         UpdateConstants(p, constants, constIndices);
         UpdateCoefficients(p, coefficients, coefIndices);
-        double newFit = pgp.Evaluate(pgp, p, task, data);
+        double newFit = pgp.Configuration.Evaluate(pgp, p, task, data);
 
         if (!double.IsNaN(newFit) && task.Score.IsBetter(newFit, pFit)) {
           pFit = newFit;
@@ -202,7 +203,7 @@ namespace GPSR.Core.Operators {
 
       // Re-evaluate with the final constants/coefficients so that all stored metrics
       // (PearsonR, NMSE, LD, TrueResults, EstimatedResults) are consistent.
-      pFit = pgp.Evaluate(pgp, p, task, data);
+      pFit = pgp.Configuration.Evaluate(pgp, p, task, data);
       return Tuple.Create(p, pFit);
     }
 

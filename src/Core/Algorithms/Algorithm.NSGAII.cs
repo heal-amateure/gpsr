@@ -1,24 +1,52 @@
-﻿using GPSR.Core.Operators;
+﻿using GPSR.Core.Configuration;
 using GPSR.Utils;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
-namespace GPSR.Core {
-  public partial class Algorithm {
+namespace GPSR.Core.Algorithms {
 
-    public void RunNSGAII(CancellationToken ct) {
+  // Multi-objective algorithm. Optimizes all Task.OptimizationTargets.
+  public class NSGAII : Algorithm {
+
+    public override NSGAIIAlgorithmConfiguration Configuration { get; }
+
+    public NSGAII(NSGAIIAlgorithmConfiguration configuration) {
+      ArgumentNullException.ThrowIfNull(configuration);
+      Configuration = configuration;
+    }
+
+    #region Extension points for derived algorithms (see Algorithm.NSGAII.LLM.cs)
+
+    // Before the first generation; rank belongs to the initial population.
+    protected virtual void OnRunStarting(int[] rank, CancellationToken ct) { }
+
+    protected virtual void OnGenerationStarting(int generation) { }
+
+    // Called once per offspring slot inside the parallel loop: returns a program to use instead of
+    // crossover and mutation, or null. If it is not evaluable, the slot falls back to normal breeding.
+    protected virtual RPN<Symbol>? ProposeOffspring(int slot) => null;
+
+    // Result of a proposed program inside the parallel loop (NaN = not evaluable).
+    protected virtual void OnProposalEvaluated(int slot, double score) { }
+
+    // After the environmental selection; survivorOrder[0..n) are the indices of the survivors in the
+    // combined pool, whose offspring occupy [n, 2n). Returns additional text for the log line.
+    protected virtual string OnGenerationCompleted(int generation, RPN<Symbol>[] offspring, int[] survivorOrder, int[] rank, CancellationToken ct) => "";
+
+    protected virtual void OnRunCompleted() { }
+
+    #endregion Extension points for derived algorithms
+
+    protected override void Run(CancellationToken ct) {
       // ===========================================================================================
       // NSGA-II for multi-objective symbolic regression.
       //
-      // Mirrors RunParallelDeterministic's shape (deterministic per-slot RNG streams, parallel
+      // Mirrors GA's shape (deterministic per-slot RNG streams, parallel
       // offspring generation, reused buffers) but replaces single-objective fitness comparison with:
       //   1) Pareto dominance + fast non-dominated sorting (rank),
       //   2) crowding distance (diversity of the objective space, not to be confused with the
       //      "Diversity" optimization target, which measures phenotypic diversity of programs),
       //   3) crowded-comparison binary tournament selection,
       //   4) (mu + mu) environmental selection: parents + offspring are merged, ranked, and the
-      //      best PopulationSize individuals (by rank, then crowding distance) survive.
+      //      best populationSize individuals (by rank, then crowding distance) survive.
       //
       // Objective order is fixed once per run (HashSet enumeration order is stable while
       // unmodified) so objective vectors stay comparable across generations.
@@ -40,8 +68,7 @@ namespace GPSR.Core {
       int complexityObjectiveIndex = Array.IndexOf(targets, OptimizationTarget.Complexity);
       int diversityObjectiveIndex = Array.IndexOf(targets, OptimizationTarget.Diversity);
 
-      int n = PopulationSize;
-      int eliteCount = Math.Clamp(Elites, 0, PopulationSize); // preserved implicitly by (mu+mu) elitist selection
+      int n = population.Length;
 
       // Reused buffers across generations to avoid per-generation heap churn.
       RPN<Symbol>[] offspring = new RPN<Symbol>[n];
@@ -59,9 +86,11 @@ namespace GPSR.Core {
       ComputeCrowdingDistances(combinedObj, n, rank, weights, crowd);
 
       int crossoverFailed = 0;
+      OnRunStarting(rank, ct);
 
-      for (int g = 0; g < Generations; g++) {
+      for (int g = 0; g < Configuration.Generations; g++) {
         if (ct.IsCancellationRequested) break;
+        OnGenerationStarting(g);
 
         int[] evaluationCounts = new int[n];
         int[] crossoverFailures = new int[n];
@@ -71,53 +100,27 @@ namespace GPSR.Core {
         int[] parentRank = rank;
         double[] parentCrowd = crowd;
 
-        Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = MaxDegreeOfParallelism }, i => {
-          // The RNG stream belongs to (generation, population index), matching the deterministic
-          // scheme used by RunParallelDeterministic.
-          rng.Value = new FastRandom(DeriveDeterministicSeed(DeterministicSeed, g, i));
+        Parallel.For(0, n, ParallelOptions, i => {
+          // The RNG stream belongs to (generation, population index), not to the worker
+          // thread executing this iteration.
+          SeedRng(g, i);
+          RPN<Symbol>? proposal = ProposeOffspring(i);
 
           while (true) {
-            int c1Idx = CrowdedTournamentSelect(parentRank, parentCrowd, n);
-            int c2Idx = CrowdedTournamentSelect(parentRank, parentCrowd, n);
+            RPN<Symbol> child;
+            bool isProposal = proposal != null;
 
-            RPN<Symbol> c1 = parents[c1Idx];
-            RPN<Symbol> c2 = parents[c2Idx];
-
-            RPN<Symbol> child = c1.CloneDeep();
-
-            if (Rng.NextDouble() < CrossoverRate) {
-              RPN<Symbol> crossed = Crossover(this, c1, c2);
-              if (crossed != null) {
-                child = crossed;
-              } else {
-                crossoverFailures[i]++;
-              }
-            }
-
-            if (Rng.NextDouble() < MutationRate) {
-              if (Mutators.Count > 0) {
-                var mutator = Mutators[Rng.Next(0, Mutators.Count)];
-                child = mutator(this, child);
-              } else {
-                child = Mutate(this, child);
-              }
-            }
-
-            if (PerformSimplification) {
-              child = Simplification.Simplify(child);
-            }
-
-            double f;
-
-            if (Optimizer != null) {
-              var optimizedResult = Optimizer(this, child, Task, DataRecord);
-              child = optimizedResult.Item1;
-              f = optimizedResult.Item2;
-              evaluationCounts[i] += OptimizationIterations;
+            if (proposal != null) {
+              child = proposal;
+              proposal = null; // only tried once per slot
             } else {
-              f = Evaluate(this, child, Task, DataRecord);
-              evaluationCounts[i]++;
+              RPN<Symbol> c1 = parents[CrowdedTournamentSelect(parentRank, parentCrowd, n)];
+              RPN<Symbol> c2 = parents[CrowdedTournamentSelect(parentRank, parentCrowd, n)];
+              child = Recombine(c1, c2, ref crossoverFailures[i]);
             }
+
+            double f = Improve(ref child, ref evaluationCounts[i]);
+            if (isProposal) OnProposalEvaluated(i, f);
 
             if (!double.IsNaN(f)) {
               offspring[i] = child;
@@ -155,20 +158,26 @@ namespace GPSR.Core {
           return a.CompareTo(b);
         });
 
+        // Gather the survivors' objective vectors first: writing them into combinedObj in place
+        // would overwrite entries (src < i) that later survivors still need to read.
         RPN<Symbol>[] nextPopulation = new RPN<Symbol>[n];
+        double[][] survivorObj = new double[n][];
         for (int i = 0; i < n; i++) {
           int src = survivorOrder[i];
           nextPopulation[i] = combinedPop[src];
-          combinedObj[i] = combinedObj[src]; // reuse array instances instead of reallocating
+          survivorObj[i] = combinedObj[src]; // reuse array instances instead of reallocating
           rank[i] = combinedRank[src];
           crowd[i] = combinedCrowd[src];
         }
-        // Re-point the now-stale second half of combinedObj to fresh arrays for next generation.
+        Array.Copy(survivorObj, combinedObj, n);
+        // Re-point the second half of combinedObj to fresh arrays: some of its old instances are
+        // now referenced from the first half and must not be overwritten next generation.
         for (int i = n; i < 2 * n; i++) combinedObj[i] = new double[objectiveCount];
 
         population = nextPopulation;
+        string logSuffix = OnGenerationCompleted(g, offspring, survivorOrder, rank, ct);
 
-        if (LogStatistics) {
+        if (Configuration.LogStatistics) {
           // Report the best individual w.r.t. the accuracy objective within the current rank-0 front,
           // falling back to the plain metric ordering if no accuracy objective is configured.
           var front0 = Enumerable.Range(0, n).Where(i => rank[i] == 0);
@@ -182,14 +191,16 @@ namespace GPSR.Core {
             $"Best Score ({Task.Score.Name}): {best.Score:f4}, " +
             $"NMSE: {best.NMSE:f4}, " +
             $"MeanSize: {population.Select(x => x.Count).Average():f2}, " +
-            $"MedSize: {population.Select(x => x.Count).Median():f2}");
+            $"MedSize: {population.Select(x => x.Count).Median():f2}" +
+            logSuffix);
         }
       }
 
-      if (LogStatistics) {
+      if (Configuration.LogStatistics) {
         Console.WriteLine();
         Console.WriteLine($"Crossover Failed: {crossoverFailed}");
       }
+      OnRunCompleted();
     }
 
     // Fills objective[i][accuracyObjectiveIndex] / objective[i][complexityObjectiveIndex] for
@@ -224,7 +235,7 @@ namespace GPSR.Core {
       int rowCount = DataRecord.RowCount;
       double[] avgDistance = new double[count];
 
-      Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = MaxDegreeOfParallelism }, i => {
+      Parallel.For(0, count, ParallelOptions, i => {
         var ei = pool[i].EstimatedResults;
         double sum = 0;
 

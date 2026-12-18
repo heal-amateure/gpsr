@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Core.Algorithms;
+using GPSR.Utils;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -42,8 +43,8 @@ namespace GPSR.Core.Operators {
     // Simpler than the exact enumeration but may fail if compatible pairs are rare.
     public static Tuple<RPN<Symbol>, RPN<Symbol>> Cross_AttemptBased(Algorithm alg, RPN<Symbol> a, RPN<Symbol> b, int maxAttempts = 10) {
       double sizeTolerance = 0.5; // allow offspring up to SymbolCount * (1 ± 0.5)
-      int minSize = (int)(alg.SymbolCount * (1.0 - sizeTolerance));
-      int maxSize = (int)(alg.SymbolCount * (1.0 + sizeTolerance));
+      int minSize = (int)(alg.Configuration.SymbolCount * (1.0 - sizeTolerance));
+      int maxSize = (int)(alg.Configuration.SymbolCount * (1.0 + sizeTolerance));
 
       for (int attempt = 0; attempt < maxAttempts; attempt++) {
         int aIdx = alg.Rng.Next(0, a.Count);
@@ -101,7 +102,7 @@ namespace GPSR.Core.Operators {
       int[] aAncestors = aSpans.Select(s => AncestorCount(a, s.upper)).ToArray();
       int[] bAncestors = bSpans.Select(s => AncestorCount(b, s.upper)).ToArray();
 
-      bool checkDepth = akg.NestingDepth > 0;
+      bool checkDepth = akg.Configuration.NestingDepth > 0;
 
       // Collect all (ai, bi) pairs that satisfy BOTH constraints for BOTH offspring.
       var compatible = new List<(int ai, int bi)>();
@@ -113,15 +114,15 @@ namespace GPSR.Core.Operators {
           // ── size constraint ─────────────────────────────────────────────────
           int aOffCount = aOff_base + bSize[bi];
           int bOffCount = bOff_base - bSize[bi];
-          if (aOffCount < 1 || aOffCount > akg.SymbolCount) continue;
-          if (bOffCount < 1 || bOffCount > akg.SymbolCount) continue;
+          if (aOffCount < 1 || aOffCount > akg.Configuration.SymbolCount) continue;
+          if (bOffCount < 1 || bOffCount > akg.Configuration.SymbolCount) continue;
 
           // ── depth constraint ─────────────────────────────────────────────────
           // Inserting b's subtree (depth bDepth[bi]) at a's crosspoint (aAncestors[ai]
           // operators above it) yields a path of length aAncestors[ai] + bDepth[bi].
           if (checkDepth) {
-            if (aAncestors[ai] + bDepth[bi] > akg.NestingDepth) continue;
-            if (bAncestors[bi] + aDepth[ai] > akg.NestingDepth) continue;
+            if (aAncestors[ai] + bDepth[bi] > akg.Configuration.NestingDepth) continue;
+            if (bAncestors[bi] + aDepth[ai] > akg.Configuration.NestingDepth) continue;
           }
 
           compatible.Add((ai, bi));
@@ -184,7 +185,7 @@ namespace GPSR.Core.Operators {
       int[] bDepth = bSpans.Select(s => SubtreeDepth(b, s.lower, s.upper)).ToArray();
       int[] aAncestors = aSpans.Select(s => AncestorCount(a, s.upper)).ToArray();
 
-      bool checkDepth = pgp.NestingDepth > 0;
+      bool checkDepth = pgp.Configuration.NestingDepth > 0;
 
       // σ controls how sharply the weight peaks around the target ratio.
       // σ = 0.20 gives a broad window so even at extreme t values there are
@@ -201,8 +202,8 @@ namespace GPSR.Core.Operators {
         var compatibleB = new List<(int bi, double weight)>();
         for (int bi = 0; bi < bSpans.Count; bi++) {
           int aOffCount = aOffBase + bSize[bi];
-          if (aOffCount < 1 || aOffCount > pgp.SymbolCount) continue;
-          if (checkDepth && aAncestors[ai] + bDepth[bi] > pgp.NestingDepth) continue;
+          if (aOffCount < 1 || aOffCount > pgp.Configuration.SymbolCount) continue;
+          if (checkDepth && aAncestors[ai] + bDepth[bi] > pgp.Configuration.NestingDepth) continue;
 
           // ratio: what fraction of the offspring's total symbol budget B contributes
           double ratio = (double)bSize[bi] / (aSize[ai] + bSize[bi]);
@@ -282,7 +283,7 @@ namespace GPSR.Core.Operators {
       int[] bDepth = bSpans.Select(s => SubtreeDepth(b, s.lower, s.upper)).ToArray();
       int[] aAncestors = aSpans.Select(s => AncestorCount(a, s.upper)).ToArray();
 
-      bool checkDepth = pgp.NestingDepth > 0;
+      bool checkDepth = pgp.Configuration.NestingDepth > 0;
 
       // Shuffle a's crosspoints so the final pick is uniformly distributed.
       int[] aOrder = Enumerable.Range(0, aSpans.Count).ToArray().ShuffleFisherYates(pgp.Rng).ToArray();
@@ -294,8 +295,8 @@ namespace GPSR.Core.Operators {
         var compatibleB = new List<int>();
         for (int bi = 0; bi < bSpans.Count; bi++) {
           int aOffCount = aOffBase + bSize[bi];
-          if (aOffCount < 1 || aOffCount > pgp.SymbolCount) continue;
-          if (checkDepth && aAncestors[ai] + bDepth[bi] > pgp.NestingDepth) continue;
+          if (aOffCount < 1 || aOffCount > pgp.Configuration.SymbolCount) continue;
+          if (checkDepth && aAncestors[ai] + bDepth[bi] > pgp.Configuration.NestingDepth) continue;
           compatibleB.Add(bi);
         }
 

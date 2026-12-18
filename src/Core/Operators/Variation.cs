@@ -1,3 +1,4 @@
+using GPSR.Core.Algorithms;
 using System.Diagnostics.CodeAnalysis;
 
 namespace GPSR.Core.Operators {
@@ -5,19 +6,19 @@ namespace GPSR.Core.Operators {
   // ===============================================================================================
   // Population-level ("asynchronous") variation, e.g. LLM-driven mutation.
   //
-  // The variator consists of two parts that are wired into Algorithm as Func<...> properties:
+  // The variator consists of two parts that are wired into NSGAIILLMAlgorithmConfiguration as Func<...> properties:
   //
-  //   a) Algorithm.PopulationVariator (async, slow):
+  //   a) PopulationVariator (async, slow):
   //      Started at the end of a generation on a snapshot of the population. It may run for many
   //      generations (network calls) and returns one or more variants per individual. The result
-  //      is NOT written into the population; Algorithm publishes it as a VariationPool once the
+  //      is NOT written into the population; NSGAIILLM publishes it as a VariationPool once the
   //      call has completed (always at a generation boundary, never during the parallel loop).
   //
-  //   b) Algorithm.VariationInjector (sync, fast):
-  //      Called per offspring slot inside the parallel main loop. It decides whether this slot is
+  //   b) VariationInjector (sync, fast):
+  //      Called per offspring slot before the parallel part of a generation. It decides whether this slot is
   //      filled from the pool instead of by crossover/mutation. The default implementation
   //      (Variation.InjectFromPool) does so for a configurable fraction of slots
-  //      (Algorithm.VariationInjectionRate).
+  //      (VariationInjectionRate).
   //
   // Injected candidates are re-evaluated (and constant-optimized) like any other offspring and
   // then have to survive NSGA-II's (mu + mu) environmental selection against the current
@@ -142,17 +143,16 @@ namespace GPSR.Core.Operators {
   public static class Variation {
 
     // Default part (b): fill roughly VariationInjectionRate of all offspring slots from the pool.
-    // Called from inside Parallel.For, so it must only use thread-safe state (alg.Rng is
-    // thread-local, the pool hands out candidates atomically).
-    public static VariationCandidate? InjectFromPool(Algorithm alg, VariationPool pool) {
+    // Called sequentially for all slots; random decisions must be drawn from alg.Rng.
+    public static VariationCandidate? InjectFromPool(NSGAIILLM alg, VariationPool pool) {
       if (pool.Remaining == 0) return null;
-      if (alg.Rng.NextDouble() >= alg.VariationInjectionRate) return null;
+      if (alg.Rng.NextDouble() >= alg.Configuration.VariationInjectionRate) return null;
 
       while (pool.TryTake(out var candidate)) {
         // Staleness guard: the snapshot the candidate was derived from may be many generations
         // old (the variator is slow, the main loop is fast). Drop candidates that are too old.
         int age = alg.CurrentGeneration - candidate.SourceGeneration;
-        if (alg.VariationMaxAge >= 0 && age > alg.VariationMaxAge) continue;
+        if (alg.Configuration.VariationMaxAge >= 0 && age > alg.Configuration.VariationMaxAge) continue;
         return candidate;
       }
       return null;

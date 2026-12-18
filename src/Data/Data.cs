@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Data.Configuration;
+using GPSR.Utils;
 using System.Collections;
 
 namespace GPSR.Data {
@@ -9,9 +10,9 @@ namespace GPSR.Data {
   }
 
   public abstract class DataSource : IDataSource {
-    public string Id { get; set; }
+    public virtual string Id { get; set; }
 
-    public string ParentId { get; set; }
+    public virtual string ParentId { get; set; }
 
     public DataSource() { }
 
@@ -30,9 +31,13 @@ namespace GPSR.Data {
 
   public class DataSet : DataSource {
 
-    public string Name { get; set; }
-    public string Description { get; set; }
-    public string Version { get; set; }
+    public DataSetConfiguration Configuration { get; } = new DataSetConfiguration();
+
+    public override string Id { get => Configuration.Id; set => Configuration.Id = value; }
+    public override string ParentId { get => Configuration.ParentId; set => Configuration.ParentId = value; }
+    public string Name { get => Configuration.Name; set => Configuration.Name = value; }
+    public string Description { get => Configuration.Description; set => Configuration.Description = value; }
+    public string Version { get => Configuration.Version; set => Configuration.Version = value; }
 
     public int RowCount { get { return Series.Max(x => x.Value.Values.Count); } }    
 
@@ -51,9 +56,7 @@ namespace GPSR.Data {
     }
     public override object Clone() {
       var clone = new DataSet(this);
-      clone.Name = Name;
-      clone.Description = Description;
-      clone.Version = Version;
+      clone.Configuration.Update(Configuration);
 
       clone.Series = new Dictionary<string, ISeries>();
       foreach (var s in Series) {

@@ -89,6 +89,7 @@ jobs:
             artifacts/build/GPSR.Utils.dll
             artifacts/build/ILGPU.dll
             artifacts/build/ILGPU.Algorithms.dll
+            artifacts/build/YamlDotNet.dll
 
   # ------------------------------------------------------------------
   # 2) Test the Python wrapper against the freshly built DLL
@@ -150,7 +151,7 @@ jobs:
       - name: Verify DLLs are inside the wheel
         run: |
           listing=$(python -m zipfile -l dist/*.whl)
-          for dll in GPSR.Core GPSR.Data GPSR.Utils ILGPU ILGPU.Algorithms; do
+          for dll in GPSR.Core GPSR.Data GPSR.Utils ILGPU ILGPU.Algorithms YamlDotNet; do
             grep -q "gpsr/lib/$dll.dll" <<< "$listing" || { echo "missing $dll.dll"; exit 1; }
           done
       - uses: actions/upload-artifact@v4

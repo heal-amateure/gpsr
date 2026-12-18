@@ -23,4 +23,8 @@
     <ProjectReference Include="..\Llm\Llm.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Demo\sample-configs\**" LinkBase="sample-configs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

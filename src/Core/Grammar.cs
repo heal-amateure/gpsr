@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Core.Algorithms;
+using GPSR.Utils;
 
 namespace GPSR.Core {
 
@@ -98,16 +99,16 @@ namespace GPSR.Core {
     };
 
     public static Function SelectRandom(Algorithm pgp) {
-      return pgp.SelectedNonterminals.ElementAt(pgp.Rng.Next(pgp.SelectedNonterminals.Count()));
+      return pgp.Configuration.SelectedNonterminals.ElementAt(pgp.Rng.Next(pgp.Configuration.SelectedNonterminals.Count()));
     }
 
     public static Function SelectRandom(Algorithm pgp, int arity) {
-      var ops = pgp.SelectedNonterminals.Where(x => x.Arity == arity);
+      var ops = pgp.Configuration.SelectedNonterminals.Where(x => x.Arity == arity);
       return ops.ElementAt(pgp.Rng.Next(ops.Count()));
     }
 
     public static Function SelectRandomDifferent(Algorithm pgp, Function op) {
-      var ops = pgp.SelectedNonterminals.Where(x => x.Arity == op.Arity && x != op);
+      var ops = pgp.Configuration.SelectedNonterminals.Where(x => x.Arity == op.Arity && x != op);
       return ops.ElementAt(pgp.Rng.Next(ops.Count()));
     }
   }

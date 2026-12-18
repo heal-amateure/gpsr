@@ -12,7 +12,7 @@ namespace GPSR.Core {
     public double RMSE { get; set; } = double.NaN;
     public double MAE { get; set; } = double.NaN;
     public double MRE { get; set; } = double.NaN;
-    public double LD { get; set; } = double.NaN; // description length = L(H) + L(D|H) = length of the expression + length of the data given the expression, where the latter is estimated by NMSE
+    public double DL { get; set; } = double.NaN; // description length = L(H) + L(D|H) = length of the expression + length of the data given the expression, where the latter is estimated by NMSE
 
     public int EvaluationCapacity { get; set; }
 
@@ -60,7 +60,7 @@ namespace GPSR.Core {
       RMSE = rpn.RMSE;
       MAE = rpn.MAE;
       MRE = rpn.MRE;
-      LD = rpn.LD;
+      DL = rpn.DL;
       //int bCount = sizeof(double) * EstimatedResults.Length;
       //System.Buffer.BlockCopy(rpn.EstimatedResults, 0, EstimatedResults, 0, bCount);
       //System.Buffer.BlockCopy(rpn.TrueResults, 0, TrueResults, 0, bCount);
@@ -73,7 +73,7 @@ namespace GPSR.Core {
       TrueResults = new List<double>(new double[evaluationCapacity]);
     }
 
-    public RPN(IEnumerable<T> items, int capacity, int evaluationCapacity, List<double> estimatedResults, List<double> trueResults, double score, double pearsonR, double pearsonR2, double nmse, double rmse, double mae, double mre, double ld) : base(items) {
+    public RPN(IEnumerable<T> items, int capacity, int evaluationCapacity, List<double> estimatedResults, List<double> trueResults, double score, double pearsonR, double pearsonR2, double nmse, double rmse, double mae, double mre, double dl) : base(items) {
       this.Capacity = capacity;
       this.EvaluationCapacity = evaluationCapacity;
       EstimatedResults = new List<double>(estimatedResults);
@@ -85,7 +85,7 @@ namespace GPSR.Core {
       RMSE = rmse;
       MAE = mae;
       MRE = mre;
-      LD = ld;
+      DL = dl;
     }
 
     // copying all symbol references, without results — structure unchanged, carry delegate
@@ -119,7 +119,7 @@ namespace GPSR.Core {
       var arr = new T[this.Count];
       for (int i = 0; i < this.Count; i++)
         arr[i] = (this[i] is Symbol s) ? (T)(object)s.Clone() : this[i];
-      var clone = new RPN<T>(arr, this.Capacity, this.EvaluationCapacity, this.EstimatedResults, this.TrueResults, Score, PearsonR, PearsonR2, NMSE, RMSE, MAE, MRE, LD);
+      var clone = new RPN<T>(arr, this.Capacity, this.EvaluationCapacity, this.EstimatedResults, this.TrueResults, Score, PearsonR, PearsonR2, NMSE, RMSE, MAE, MRE, DL);
       clone.CompiledDelegate = CompiledDelegate;
       return clone;
     }

@@ -18,6 +18,7 @@
 
 	<ItemGroup>
 		<None Update="sample-data\**" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="sample-configs\**" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
 </Project>

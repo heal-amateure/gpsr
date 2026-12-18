@@ -1,4 +1,5 @@
 using GPSR.Core;
+using GPSR.Core.Algorithms;
 using System.Globalization;
 using System.Text;
 
@@ -47,9 +48,9 @@ namespace GPSR.Llm {
     public static RpnGrammar FromAlgorithm(Algorithm alg) {
       var task = alg.Task ?? throw new InvalidOperationException("Algorithm has no task (call Fit first).");
       var inputs = task.InputVariables.ToDictionary(v => v, v => task.VariableIndices[v]);
-      return new RpnGrammar(alg.SelectedNonterminals, inputs,
-        allowConstants: alg.SelectedTerminals.Contains(Terminal.Constant),
-        maxSymbols: alg.SymbolCount, maxDepth: alg.NestingDepth,
+      return new RpnGrammar(alg.Configuration.SelectedNonterminals, inputs,
+        allowConstants: alg.Configuration.SelectedTerminals.Contains(Terminal.Constant),
+        maxSymbols: alg.Configuration.SymbolCount, maxDepth: alg.Configuration.NestingDepth,
         evaluationCapacity: alg.DataRecord.RowCount);
     }
 

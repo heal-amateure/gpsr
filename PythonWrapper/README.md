@@ -44,7 +44,7 @@ Note: `evaluate()` re-ranks the population on the given data, so afterwards `pre
 
 `Ctrl+C` during `fit()` stops the run early. The best result found so far is kept (`result.cancelled == True`).
 
-Main parameters (defaults follow `src/Runner/Program.cs`): `generations`, `population_size`, `symbol_count`, `nesting_depth`, `crossover_rate`, `mutation_rate`, `elites`, `metric` (`"NMSE"`, `"RMSE"`, `"MAE"`, `"MRE"`, `"PearsonR"`, `"PearsonR2"`, `"LD"`), `minimize_complexity` (multi-objective NSGA-II), `functions` (names from `GPSR.Core.Functions`), `use_constants`, `mutators`, `parallel`, `random_state`, `verbose`.
+Main parameters (defaults follow `src/Demo/ProgrammaticDemo.cs`): `generations`, `population_size`, `symbol_count`, `nesting_depth`, `crossover_rate`, `mutation_rate`, `elites` (single-objective GA only), `metric` (`"NMSE"`, `"RMSE"`, `"MAE"`, `"MRE"`, `"PearsonR"`, `"PearsonR2"`, `"LD"`), `minimize_complexity` (`True`: multi-objective NSGA-II, `False`: single-objective GA), `functions` (names from `GPSR.Core.Functions`), `use_constants`, `mutators`, `parallel` (does not influence the result), `random_state`, `verbose`.
 
 ## Version
 

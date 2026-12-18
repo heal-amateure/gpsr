@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Core.Algorithms;
+using GPSR.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,29 +11,25 @@ namespace GPSR.Core.Operators {
 
   public class Selection {  
 
-    // stored values
-    public static double fitScoreSum = 0;
-    public static List<double> fitScores = new List<double>();
-
-    public static int RandomSelection(Algorithm pgp, RPN<Symbol>[] population, Task task) {
+    public static int RandomSelection(GA pgp, RPN<Symbol>[] population, Task task) {
       return pgp.Rng.Next(population.Length);      
     }
 
-    public static int ProportionalSelection(Algorithm pgp, RPN<Symbol>[] population, Task task) {
-      double rnd = pgp.Rng.NextDouble() * fitScoreSum;
+    public static int ProportionalSelection(GA pgp, RPN<Symbol>[] population, Task task) {
+      double rnd = pgp.Rng.NextDouble() * pgp.FitScoreSum;
       double cumulative = 0.0;
-      for (int i = 0; i < fitScores.Count; i++) {
-        cumulative += fitScores[i];
+      for (int i = 0; i < pgp.FitScores.Length; i++) {
+        cumulative += pgp.FitScores[i];
         if (rnd < cumulative) return i;
       }
-      return fitScores.Count - 1; // should not happen, but just in case of rounding errors
+      return pgp.FitScores.Length - 1; // should not happen, but just in case of rounding errors
     }
     
-    public static int TournamentSelection(Algorithm pgp, RPN<Symbol>[] population, Task task) {     
+    public static int TournamentSelection(GA pgp, RPN<Symbol>[] population, Task task) {     
       
       // setup tournament group
-      var tournament = new int[pgp.TournamentSize];
-      for (int j = 0; j < pgp.TournamentSize; j++) {
+      var tournament = new int[pgp.Configuration.TournamentSize];
+      for (int j = 0; j < pgp.Configuration.TournamentSize; j++) {
         tournament[j] = pgp.Rng.Next(population.Length);         
       }
 

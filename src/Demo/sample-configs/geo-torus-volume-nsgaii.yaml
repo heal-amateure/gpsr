@@ -1,0 +1,59 @@
+# Volume of a torus, V = 2 * pi^2 * R * r^2. Same settings as ProgrammaticDemo.cs.
+# Settings that are left out keep the default of the configuration class.
+
+algorithm:
+  type: NSGAII               # GA | NSGAII | NSGAIILLM
+
+  # gp hyperparameters
+  generations: 1000
+  populationSize: 100
+  symbolCount: 25
+  nestingDepth: 8
+  crossoverRate: 0.9
+  mutationRate: 0.25
+
+  # gp symbol set (grammar)
+  selectedNonterminals:
+    - Addition
+    - Subtraction
+    - Multiplication
+    - AnalyticQuotient
+    - ProtectedLogarithm
+    - ProtectedExponential
+    - Sine
+    - Cosine
+    - Tangent
+    - HyperbolicTangent    
+  selectedTerminals: [Variable, Constant]
+
+  # gp operators: method names of the classes in GPSR.Core.Operators
+  breed: BreedConstrained
+  crossover: Cross
+  mutators: [MutateReplaceSubtree, MutateTerminateSubtree]
+  evaluate: EvaluateProgram
+  optimizer: OptimizeCoefficientsAndConstants   # null = no constant optimization
+
+  # algorithm options
+  logStatistics: true
+  seed: -1
+  maxDegreeOfParallelism: -1                    # -1 = all cores; does not influence the result
+  performSimplification: false
+  optimizationIterations: 10
+
+task:
+  name: GPSR
+  targetVariable: V
+  inputVariables: [r, R]
+  optimizationTargets: [Accuracy, Complexity]   # Accuracy = metric on the target variable
+  metric: NMSE
+  optimizationDirection: Minimize               # default: natural direction of the metric
+  partitioning:
+    shuffle: true
+    shuffleSeed: 42
+    training: { start: 0, count: 1000 }
+    test: { start: 2000, count: 1000 }
+
+dataSource:
+  type: DataSet
+  name: geo-torus-large
+  filePath: ../sample-data/geo-torus-large.csv  # relative to this file

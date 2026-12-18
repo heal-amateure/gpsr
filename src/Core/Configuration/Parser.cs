@@ -1,77 +1,42 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using GPSR.Utils.Configuration;
 
 namespace GPSR.Core.Configuration {
+  // Entry point for reading configurations: chooses the parser by file extension or, if there is
+  // none (text, URLs), by content. See IParser for the meaning of T.
   public static class Parser {
 
-    public static IConfiguration Parse(Uri uri) {
-      throw new NotImplementedException();
+    public static GpsrConfiguration ParseFile(string path) => ParseFile<GpsrConfiguration>(path);
 
-      // TODO
-    }
+    public static T ParseFile<T>(string path) where T : IConfiguration => Parse<T>(new Uri(Path.GetFullPath(path)));
 
-    public static IConfiguration Parse(string text) {
-      throw new NotImplementedException();
+    public static IConfiguration Parse(Uri uri) => Parse<GpsrConfiguration>(uri);
 
-      // TODO
-    }
+    public static IConfiguration Parse(string text) => Parse<GpsrConfiguration>(text);
 
     public static T Parse<T>(Uri uri) where T : IConfiguration {
-      throw new NotImplementedException();
-      
-      // TODO
+      uri = ParserBase.ToAbsolute(uri);
+      string text = ParserBase.ReadText(uri);
+      return GetParser(uri, text).Parse<T>(text, uri);
     }
 
-    public static T Parse<T>(string text) where T : IConfiguration {
-      throw new NotImplementedException();
-
-      // TODO
-    }
+    public static T Parse<T>(string text) where T : IConfiguration => GetParser(text).Parse<T>(text);
 
     #region Helper
 
-    private static YamlParser yamlParser = null;
-    private static JsonParser jsonParser = null;
+    private static readonly YamlParser yamlParser = new();
+    private static readonly JsonParser jsonParser = new();
 
-    private static Dictionary<string, Type> ExtensionDict = new Dictionary<string, Type> {
-      { ".yaml", typeof(YamlParser) }
-      ,{ ".yml", typeof(YamlParser) }
-      ,{ ".json", typeof(JsonParser) }
+    private static ParserBase GetParser(Uri uri, string text) => Path.GetExtension(uri.AbsolutePath).ToLowerInvariant() switch {
+      ".yaml" or ".yml" => yamlParser,
+      ".json" => jsonParser,
+      _ => GetParser(text)
     };
 
-    private static IParser GetParser(Uri uri) {
-      if (uri == null) throw new ArgumentNullException("The provided argument does not point to a valid configuration file.");
-
-      IParser parser = null;
-
-      if (File.Exists(uri.AbsolutePath)) {
-        string ext = Path.GetExtension(uri.AbsolutePath);
-        if (ext == ".yaml" || ext == ".yml") {
-          if (yamlParser == null) yamlParser = new YamlParser();
-          parser = yamlParser;
-        } else if (ext == ".json") {
-          if (jsonParser == null) jsonParser = new JsonParser();
-          parser = jsonParser;
-        }
-      } else {
-        // TODO: handle http(s) URI
-      }
-
-      return parser;
+    private static ParserBase GetParser(string text) {
+      if (string.IsNullOrWhiteSpace(text)) throw new ConfigurationException("The configuration is empty.");
+      return text.TrimStart()[0] == '{' ? jsonParser : yamlParser;
     }
 
-    private static IParser GetParser(string text) {
-      if (string.IsNullOrEmpty(text)) throw new ArgumentNullException("The provided argument does not contain a configuration text.");
-
-      IParser parser = null;
-
-      // TODO: check if text is JSON or YAML and return the appropriate parser
-
-      return parser;
-    }
-
-    #endregion Helper Methods
-
+    #endregion Helper
   }
 }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using GPSR.Core.Algorithms;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -27,8 +28,8 @@ namespace GPSR.Core.Operators {
 
       // (2) Budget: how many symbols can the replacement subtree use?
       //     It must not push the total count above SymbolCount.
-      int budget = Math.Max(1, pgp.SymbolCount - p.Count);
-      int depthLimit = pgp.NestingDepth > 0 ? pgp.NestingDepth : int.MaxValue;
+      int budget = Math.Max(1, pgp.Configuration.SymbolCount - p.Count);
+      int depthLimit = pgp.Configuration.NestingDepth > 0 ? pgp.Configuration.NestingDepth : int.MaxValue;
 
       // (3) Generate the replacement subtree into a scratch program, then splice
       //     its symbols into p at the removal point.
@@ -77,8 +78,8 @@ namespace GPSR.Core.Operators {
       } else if (p[idx].Type == SymbolType.Variable) {
         // grow: wrap this terminal in a new binary operator + a new random terminal
         // (bounded by SymbolCount so the tree can't exceed the size limit)
-        if (p.Count + 2 <= pgp.SymbolCount && pgp.Rng.NextDouble() < 0.25) {
-          var binaryOps = pgp.SelectedNonterminals.Where(op => op.Arity == 2).ToList();
+        if (p.Count + 2 <= pgp.Configuration.SymbolCount && pgp.Rng.NextDouble() < 0.25) {
+          var binaryOps = pgp.Configuration.SelectedNonterminals.Where(op => op.Arity == 2).ToList();
           if (binaryOps.Count > 0) {
             var op = binaryOps[pgp.Rng.Next(binaryOps.Count)];
             int ctr = 0;

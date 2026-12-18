@@ -1,0 +1,39 @@
+# Photovoltaic production from weather data: real-world data, three objectives.
+
+algorithm:
+  type: NSGAII
+  generations: 200
+  populationSize: 200
+  symbolCount: 30
+  nestingDepth: 8
+  crossoverRate: 0.9
+  mutationRate: 0.3
+  selectedNonterminals: [Addition, Subtraction, Multiplication, AnalyticQuotient, ProtectedLogarithm, HyperbolicTangent]  
+  mutators: [MutateReplaceSubtree, MutateTerminateSubtree]
+  evaluate: EvaluateProgram
+  optimizationIterations: 5
+  logStatistics: true
+  seed: 7
+
+task:
+  name: Resinet PV production
+  targetVariable: pvProduction
+  inputVariables: [globalRadiation, age, hoursAfterSunrise]
+  optimizationTargets: [Accuracy, Complexity, Diversity]
+  optimizationTargetWeights: { Accuracy: 0.6, Complexity: 0.3, Diversity: 0.1 }
+  metric: NMSE
+  variableLimits:            # value range of random constants; default: limits of the training data
+    globalRadiation: [0, 1000]
+    age: [0, 10]
+    hoursAfterSunrise: [0, 24]
+  partitioning:
+    shuffle: true
+    shuffleSeed: 7
+    training: { start: 0, count: 2000 }
+    test: { start: 2000, count: 2000 }
+
+dataSource:
+  type: DataSet
+  name: resinet
+  description: Photovoltaic systems with battery storage
+  filePath: ../sample-data/resinet.csv

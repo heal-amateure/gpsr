@@ -134,8 +134,7 @@ class GPSRegressor:
         _runtime.load()
         from System.Collections.Generic import HashSet, List
         from System.Threading import CancellationTokenSource
-        from GPSR.Core import Algorithm, EvaluationMetric, OptimizationDirection, OptimizationTarget, Task
-        from GPSR.Utils import FastRandom
+        from GPSR.Core import GA, NSGAII, EvaluationMetric, OptimizationDirection, OptimizationTarget, Task
 
         X, y, feature_names = self._check_xy(X, y, feature_names)
         self.feature_names_ = feature_names
@@ -170,17 +169,8 @@ class GPSRegressor:
             if self.random_state is None
             else int(self.random_state)
         )
-        alg = Algorithm(
-            FastRandom(seed),
-            self.generations,
-            self.population_size,
-            self.symbol_count,
-            self.nesting_depth,
-            float(self.crossover_rate),
-            float(self.mutation_rate),
-            self.elites,
-        )
-        self._configure(alg, seed)
+        config = self._algorithm_configuration(seed)
+        alg = NSGAII(config) if self.minimize_complexity else GA(config)
 
         cts = CancellationTokenSource()
         cancelled = False
@@ -240,20 +230,34 @@ class GPSRegressor:
 
     # ----------------------------------------------------------------- helpers
 
-    def _configure(self, alg, seed: int) -> None:
+    def _algorithm_configuration(self, seed: int):
         import clr
         from System import Delegate, Func
         from System.Collections.Generic import List
         from GPSR.Core import Algorithm, Function, Functions, RPN, Symbol, Terminal
+        from GPSR.Core.Configuration import GAAlgorithmConfiguration, NSGAIIAlgorithmConfiguration
         from GPSR.Core.Operators import Mutation
 
+        if self.minimize_complexity:
+            config = NSGAIIAlgorithmConfiguration()
+        else:
+            config = GAAlgorithmConfiguration()
+            config.Elites = self.elites
+
+        config.Generations = self.generations
+        config.PopulationSize = self.population_size
+        config.SymbolCount = self.symbol_count
+        config.NestingDepth = self.nesting_depth
+        config.CrossoverRate = float(self.crossover_rate)
+        config.MutationRate = float(self.mutation_rate)
+
         try:
-            alg.SelectedNonterminals = _net_list(Function, [getattr(Functions, f) for f in self.functions])
+            config.SelectedNonterminals = _net_list(Function, [getattr(Functions, f) for f in self.functions])
         except AttributeError as exc:
             raise ValueError(f"Unknown function in {self.functions}") from exc
 
         terminals = [Terminal.Variable] + ([Terminal.Constant] if self.use_constants else [])
-        alg.SelectedTerminals = _net_list(Terminal, terminals)
+        config.SelectedTerminals = _net_list(Terminal, terminals)
 
         # Build real .NET delegates (no Python callbacks in the hot loop).
         mutator_type = Func[Algorithm, RPN[Symbol], RPN[Symbol]]
@@ -264,15 +268,15 @@ class GPSRegressor:
             if method is None:
                 raise ValueError(f"Unknown mutator {name!r}")
             mutators.Add(Delegate.CreateDelegate(clr.GetClrType(mutator_type), method))
-        alg.Mutators = mutators
+        config.Mutators = mutators
 
-        alg.LogStatistics = self.verbose
-        alg.UseParallelization = self.parallel
-        alg.UseDeterministicParallelization = True
-        alg.DeterministicSeed = seed
-        alg.PerformSimplification = self.perform_simplification
-        alg.OptimizationIterations = self.optimization_iterations
-        alg.MaxDegreeOfParallelism = self.max_degree_of_parallelism
+        config.LogStatistics = self.verbose
+        config.Seed = seed
+        # The result only depends on the seed, not on the degree of parallelism.
+        config.MaxDegreeOfParallelism = self.max_degree_of_parallelism if self.parallel else 1
+        config.PerformSimplification = self.perform_simplification
+        config.OptimizationIterations = self.optimization_iterations
+        return config
 
     def _check_xy(self, X, y, feature_names):
         if feature_names is None and hasattr(X, "columns"):  # pandas DataFrame

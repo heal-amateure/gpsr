@@ -1,4 +1,5 @@
 using GPSR.Core;
+using GPSR.Core.Algorithms;
 using GPSR.Core.Operators;
 using Microsoft.Extensions.AI;
 using System.Globalization;

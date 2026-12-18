@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Core.Algorithms;
+using GPSR.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,7 +33,7 @@ namespace GPSR.Core.Operators {
     }
 
     public static RPN<Symbol> Breed(Algorithm pgp) {
-      var p = new RPN<Symbol>(pgp.SymbolCount, pgp.DataSet.RowCount);
+      var p = new RPN<Symbol>(pgp.Configuration.SymbolCount, pgp.DataSet.RowCount);
       int aritySum = 0, arityCount = 0, tCount = 0;
       int constantCounter = 0;
       double rndD;
@@ -42,11 +43,11 @@ namespace GPSR.Core.Operators {
       tCount++;
 
 
-      while (p.Count < pgp.SymbolCount)
+      while (p.Count < pgp.Configuration.SymbolCount)
       //while (p.Count < TreeLength || (tCount > 1 || tCount == 1 && curSmybol.Type != SymbolType.Operator))
       {
         rndD = pgp.Rng.NextDouble();
-        if (rndD > pgp.OperatorToOperandRatio) {
+        if (rndD > pgp.Configuration.OperatorToOperandRatio) {
           // add terminal (variable or constant) to the program leafs
           curSmybol = CreateTerminal(pgp, ref constantCounter);
           p.Add(curSmybol);
@@ -76,10 +77,10 @@ namespace GPSR.Core.Operators {
     // cap (ignored when NestingDepth == 0). Both constraints are satisfied by
     // construction — no rejection sampling or correction loops needed.
     public static RPN<Symbol> BreedConstrained(Algorithm pgp) {
-      var p = new RPN<Symbol>(pgp.SymbolCount, pgp.DataSet.RowCount);
+      var p = new RPN<Symbol>(pgp.Configuration.SymbolCount, pgp.DataSet.RowCount);
       int constantCounter = 0;
-      int depthLimit = pgp.NestingDepth > 0 ? pgp.NestingDepth : int.MaxValue;
-      int budget = pgp.SymbolCount;
+      int depthLimit = pgp.Configuration.NestingDepth > 0 ? pgp.Configuration.NestingDepth : int.MaxValue;
+      int budget = pgp.Configuration.SymbolCount;
       BreedSubtree(pgp, p, ref constantCounter, ref budget, depthLimit);
       return p;
     }
@@ -101,7 +102,7 @@ namespace GPSR.Core.Operators {
 
         if (pgp.Rng.NextDouble() < pOperator) {
           int budgetSnapshot = budget;
-          var feasible = pgp.SelectedNonterminals.Where(op => budgetSnapshot >= op.Arity + 1).ToList();
+          var feasible = pgp.Configuration.SelectedNonterminals.Where(op => budgetSnapshot >= op.Arity + 1).ToList();
           if (feasible.Count > 0) {
             var op = feasible[pgp.Rng.Next(feasible.Count)];
             budget--; // consume this operator's own symbol slot

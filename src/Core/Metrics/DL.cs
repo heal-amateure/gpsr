@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace GPSR.Core.Metrics {
-  public class LD : IMetric {
-    public string Name { get => "LD"; }
-    public EvaluationMetric Metric { get => EvaluationMetric.LD; }
+  public class DL : IMetric {
+    public string Name { get => "DL"; }
+    public EvaluationMetric Metric { get => EvaluationMetric.DL; }
     public OptimizationDirection Direction { get => OptimizationDirection.Minimize; }
 
     public double GetMaxValue() {
@@ -126,8 +126,8 @@ namespace GPSR.Core.Metrics {
       }
 
       // ── Total description length ────────────────────────────────────────────
-      p.LD = aifeyn + codelength + negloglike;
-      return p.LD;
+      p.DL = aifeyn + codelength + negloglike;
+      return p.DL;
     }
 
     public double Compute(RPN<Symbol> p) {

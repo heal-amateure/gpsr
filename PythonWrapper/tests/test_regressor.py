@@ -42,3 +42,15 @@ def test_predict_matches_training_estimates(data):
     model = GPSRegressor(generations=3, population_size=50, random_state=1)
     result = model.fit(X, y)
     np.testing.assert_allclose(model.predict(X), result.train.y_pred, rtol=1e-9, equal_nan=True)
+
+
+@pytest.mark.parametrize("minimize_complexity", [True, False])
+def test_result_depends_on_seed_only(data, minimize_complexity):
+    X, y = data
+    results = [
+        GPSRegressor(
+            generations=3, population_size=50, random_state=1, minimize_complexity=minimize_complexity, parallel=parallel
+        ).fit(X, y).expression_rpn
+        for parallel in (True, False)
+    ]
+    assert results[0] == results[1]

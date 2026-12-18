@@ -2,11 +2,8 @@
 using GPSR.Core.Operators;
 using GPSR.Data;
 using GPSR.Utils;
-using System.Collections.Concurrent;
-using System.Linq.Expressions;
-using System.Runtime.CompilerServices;
 
-namespace GPSR.Core {
+namespace GPSR.Core.Algorithms {
 
   // TODO:
 
@@ -23,11 +20,9 @@ namespace GPSR.Core {
   // Refactoring ideas:
   // - consider splitting the PgpAlgorithm class into multiple classes or modules based on functionality (e.g. separate classes for selection, crossover, mutation, evaluation, optimization, etc.) to improve code organization and maintainability
   // - consider defining interfaces or abstract base classes for different components (e.g. ISelector, ICrossoverOperator, IMutationOperator, IEvaluator, IOptimizer, etc.) to allow for more flexible and extensible implementations that can be easily swapped or extended without modifying the core algorithm logic
-  // - consider defining a configuration class or struct to encapsulate all the algorithm settings and parameters, which can be passed around as a single object instead of having many individual properties on the PgpAlgorithm class
   // - consider defining a statistics class or struct to encapsulate all the statistics and metrics related to the population and best solution, which can be updated and accessed in a more organized way instead of having many individual properties on the PgpAlgorithm class
   // - consider defining a logging or reporting mechanism to handle the logging of statistics and progress during the algorithm run, which can be easily enabled or disabled and can provide more detailed information if needed without cluttering the core algorithm logic with console output statements
   // - Split Mutation operations into different mutation operators (e.g. SubtreeMutation, PointMutation, HoistMutation, etc.) that can be applied with different probabilities and can be easily extended with new mutation types without modifying the core algorithm logic
-  // - Synchronize Run() and RunParallel(), currently RunParallel() is more up to date
   // - Synchronize ModelingTask and Score, so that OptimizationDirection is available only once
   // - Rename Score to Result  
 
@@ -36,82 +31,28 @@ namespace GPSR.Core {
   // - implement a Bezier crossover operator that creates offspring by interpolating between two parents in the program space, which can help to explore the search space more smoothly and potentially find better solutions by combining features of both parents in a more nuanced way than simple subtree swapping
 
 
-  public partial class Algorithm {
+  // Base class of all algorithms: holds the state, the initialization, the variation/evaluation steps
+  // shared by all main loops and the statistics. A derived class implements the main loop in Run()
+  // and narrows Configuration to its own configuration type.
+  //
+  // Determinism: every random decision must be drawn from Rng after SeedRng(generation, individual).
+  // The random streams then belong to the individuals instead of the worker threads, so the result
+  // depends on Configuration.Seed only, not on the degree of parallelism.
+  public abstract class Algorithm {
+
+    // Configuration (do not change it while Fit is running)
+    public abstract AlgorithmConfiguration Configuration { get; }
 
     // State
-    private FastRandom seedRng;
-    private ThreadLocal<FastRandom> rng;
+    private readonly ThreadLocal<FastRandom> rng;
     public FastRandom Rng => rng.Value;
-    private object locker;
-    private object bestSolutionLocker;
 
-    private int targetVariableIdx;
-    private RPN<Symbol>[] population;
+    protected RPN<Symbol>[] population = [];
 
-
-    // Configuration
-    public IConfiguration Configuration { get; set; }
-
-    // General
-    public Task Task { get; set; }
-    public DataSet DataSet { get; set; }
-    public DataRecord DataRecord { get; set; }
-
-
-    // GP Settings
-    public int Generations { get; set; }
-    public int PopulationSize { get; set; }
-    public double CrossoverRate { get; set; }
-    public double MutationRate { get; set; }    
-    public int Elites { get; set; }
-    public int SymbolCount { get; set; }
-    public int NestingDepth { get; set; }
-    public double OperatorToOperandRatio { get; set; }
-    public int TournamentSize { get; set; } = 5;
-
-
-    public List<Function> SelectedNonterminals { get; set; } = [
-      Functions.Addition,
-      Functions.Subtraction,
-      Functions.Multiplication,
-      Functions.AnalyticQuotient,
-      Functions.ProtectedLogarithm,
-      Functions.ProtectedExponential,
-      Functions.Sine,
-      Functions.Cosine,
-      Functions.Tangent,
-      Functions.HyperbolicTangent,
-      Functions.Pi
-    ];
-
-    public List<Terminal> SelectedTerminals { get; set; } = [
-      Terminal.Variable,
-      Terminal.Constant
-    ];
-
-
-    // GP Operators
-    public Func<Algorithm, RPN<Symbol>> Breed { get; set; } = Creation.BreedConstrained;
-    public Func<Algorithm, RPN<Symbol>[], Task, int> Select { get; set; } = Selection.TournamentSelection;
-    public Func<Algorithm, RPN<Symbol>, RPN<Symbol>, RPN<Symbol>> Crossover { get; set; } = Crossing.Cross;
-    public Func<Algorithm, RPN<Symbol>, RPN<Symbol>> Mutate { get; set; } = Mutation.MutateMultiCase;
-    public List<Func<Algorithm, RPN<Symbol>, RPN<Symbol>>> Mutators { get; set; } = new List<Func<Algorithm, RPN<Symbol>, RPN<Symbol>>>();
-    public Func<Algorithm, RPN<Symbol>, Task, DataRecord, double> Evaluate { get; set; } = Evaluation.EvaluateStack;
-    public Func<Algorithm, RPN<Symbol>, Task, DataRecord, Tuple<RPN<Symbol>, double>> Optimizer { get; set; } = Optimization.OptimizeCoefficientsAndConstants;
-
-
-    // Algorithm control settings
-    public int EvaluationCount { get; private set; }
-    public bool LogStatistics { get; set; } = false;
-    public bool UseParallelization { get; set; } = true;
-    public bool UseDeterministicParallelization { get; set; } = true;    
-    public int MaxDegreeOfParallelism { get; set; } = -1;
-    public int DeterministicSeed { get; set; } = 42;
-    public int OptimizationIterations { get; set; } = 10;
-    public bool PerformSimplification { get; set; } = false;
-    public bool PerformPenalization { get; set; } = false;
-    public bool ComputeAllScores { get; set; } = false;
-    public bool PerformVariation { get; set; } = false;
+    public Task Task { get; private set; }
+    public DataSet DataSet { get; private set; }
+    public DataRecord DataRecord { get; private set; }
+    public int EvaluationCount { get; protected set; }
 
 
     // Statistics
@@ -120,7 +61,7 @@ namespace GPSR.Core {
     public double MinMAE => population.Min(x => x.MAE);
     public double MinNMSE => population.Min(x => x.NMSE);
     public double MinLength => population.Min(x => x.Count);
-    public double MinLD => population.Min(x => x.LD);
+    public double MinLD => population.Min(x => x.DL);
     public string BestProgram => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().ToInfixString();
     public string BestProgramRPN => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().ToString();
     public double BestProgramPearsonR => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().PearsonR;
@@ -129,7 +70,7 @@ namespace GPSR.Core {
     public double BestProgramRMSE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().RMSE;
     public double BestProgramMAE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().MAE;
     public double BestProgramMRE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().MRE;
-    public double BestProgramLD => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().LD;
+    public double BestProgramDL => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().DL;
     public List<double> BestProgramEstimatedResults => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().EstimatedResults;
     public List<double> BestProgramTrueResults => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().TrueResults;
     public double MeanPearsonR => population.Average(x => x.PearsonR);
@@ -138,34 +79,21 @@ namespace GPSR.Core {
     public double MedianPearsonR2 => population.Select(x => x.PearsonR2).Median();
     public double MeanLength => population.Average(x => x.Count);
     public double MedianLength => population.Select(x => x.Count).Median();
-    public double MeanLD => population.Average(x => x.LD);
-    public double MedianLD => population.Select(x => x.LD).Median();
+    public double MeanLD => population.Average(x => x.DL);
+    public double MedianLD => population.Select(x => x.DL).Median();
 
 
-    public Algorithm(FastRandom randomNumberGenerator,
-      int generations = 1000, int populationSize = 1000, int symbolCount = 50, int nestingDepth = 10, double crossoverRate = 1.0, double mutationRate = 0.25, int elites = 1) {
-      locker = new object();
-      bestSolutionLocker = new object();
-
-
-      seedRng = randomNumberGenerator;
-      rng = new ThreadLocal<FastRandom>(() => { lock (seedRng) { return new FastRandom(seedRng.Next()); } });
-
-      Generations = generations;
-      PopulationSize = populationSize;
-      CrossoverRate = crossoverRate;
-      MutationRate = mutationRate;      
-      Elites = elites;
-      SymbolCount = symbolCount;
-      NestingDepth = nestingDepth;
-
-      UseParallelization = false;
-      LogStatistics = false;
-
-      population = new RPN<Symbol>[PopulationSize];
-      OperatorToOperandRatio = 1.0 * Functions.All.Count / Functions.All.Sum(x => x.Arity);
+    protected Algorithm() {
+      rng = new ThreadLocal<FastRandom>(() => new FastRandom(Configuration.Seed)); // replaced by SeedRng
     }
 
+    // Creates the algorithm that belongs to the (file-based) configuration.
+    public static Algorithm Create(AlgorithmConfiguration configuration) => configuration switch {
+      NSGAIILLMAlgorithmConfiguration c => new NSGAIILLM(c), // before its base class
+      NSGAIIAlgorithmConfiguration c => new NSGAII(c),
+      GAAlgorithmConfiguration c => new GA(c),
+      _ => throw new NotSupportedException($"No algorithm for {configuration?.GetType().Name ?? "null"}.")
+    };
 
 
     #region Fit and Run
@@ -174,38 +102,36 @@ namespace GPSR.Core {
       // setup alg-internal data representation
       Task = task;
       DataSet = trainingData;
+      task.Prepare(trainingData);
       var data = trainingData.GetArray(task.VariableIndices.Keys.ToList());
-      targetVariableIdx = task.VariableIndices[task.TargetVariable];
-      DataRecord = new DataRecord { Data = data, RowCount = trainingData.RowCount, TargetIndex = targetVariableIdx };
+      DataRecord = new DataRecord { Data = data, RowCount = trainingData.RowCount, TargetIndex = task.VariableIndices[task.TargetVariable] };
 
       // create and evaluate initial population
-      await System.Threading.Tasks.Task.Run(() => Initialize(task, trainingData, data));
+      await System.Threading.Tasks.Task.Run(() => Initialize());
 
       if (ct.IsCancellationRequested) return;
 
       // run main gp loop
-      await System.Threading.Tasks.Task.Run(() => {
-        if (Task.OptimizationTargets.Count > 1 && PopulationVariator != null) RunNSGAIILLM(ct); // see Algorithm.Variation.cs
-        else if (Task.OptimizationTargets.Count > 1) RunNSGAII(ct);
-        else if (UseParallelization && UseDeterministicParallelization) RunParallelDeterministic(ct);
-        else if (UseParallelization) RunParallel(ct);
-        else Run();
-      });
+      await System.Threading.Tasks.Task.Run(() => Run(ct));
     }
 
-    // create and evaluate initial population
-    public void Initialize(Task modelingTask, DataSet trainingData, double[] data) {
-      if (UseDeterministicParallelization) rng.Value = new FastRandom(DeriveDeterministicSeed(DeterministicSeed, -1, 0));
+    // Main loop: evolves the population until all generations are done or ct is cancelled.
+    protected abstract void Run(CancellationToken ct);
 
-      double bestFitScore = modelingTask.Score.GetPessimal();
+    // create and evaluate initial population
+    private void Initialize() {
+      SeedRng(-1, 0);
+      population = new RPN<Symbol>[Configuration.PopulationSize];
+
+      double bestFitScore = Task.Score.GetPessimal();
       RPN<Symbol> bestSolution = null;
 
       for (int i = 0; i < population.Length;) {
-        population[i] = Breed(this);
-        double f = Evaluate(this, population[i], modelingTask, DataRecord);
+        population[i] = Configuration.Breed(this);
+        double f = Configuration.Evaluate(this, population[i], Task, DataRecord);
 
         if (!double.IsNaN(f)) {
-          if (modelingTask.Score.IsBetter(f, bestFitScore)) {
+          if (Task.Score.IsBetter(f, bestFitScore)) {
             bestSolution = (RPN<Symbol>)population[i].CloneDeepWithResults();
             bestFitScore = f;
           }
@@ -218,6 +144,50 @@ namespace GPSR.Core {
 
     #endregion Fit and Run
 
+    #region Steps shared by the main loops
+
+    protected ParallelOptions ParallelOptions => new ParallelOptions { MaxDegreeOfParallelism = Configuration.MaxDegreeOfParallelism };
+
+    // Starts the random stream of one individual on the current thread. Retries for the same
+    // individual must not call it again, they have to continue the stream.
+    protected void SeedRng(int generation, int populationIndex) =>
+      rng.Value = new FastRandom(DeriveDeterministicSeed(Configuration.Seed, generation, populationIndex));
+
+    // Crossover and mutation, each applied with its configured rate. Never modifies the parents.
+    protected RPN<Symbol> Recombine(RPN<Symbol> parent1, RPN<Symbol> parent2, ref int crossoverFailures) {
+      RPN<Symbol> offspring = parent1.CloneDeep();
+
+      if (Rng.NextDouble() < Configuration.CrossoverRate) {
+        RPN<Symbol> crossed = Configuration.Crossover(this, parent1, parent2);
+        if (crossed != null) offspring = crossed;
+        else crossoverFailures++;
+      }
+
+      if (Rng.NextDouble() < Configuration.MutationRate) {
+        var mutators = Configuration.Mutators;
+        var mutate = mutators.Count > 0 ? mutators[Rng.Next(0, mutators.Count)] : Configuration.Mutate;
+        offspring = mutate(this, offspring);
+      }
+      return offspring;
+    }
+
+    // Simplification, constant optimization and evaluation. Returns NaN if the program is not evaluable.
+    protected double Improve(ref RPN<Symbol> offspring, ref int evaluationCount) {
+      if (Configuration.PerformSimplification) offspring = Simplification.Simplify(offspring);
+
+      if (Configuration.Optimizer != null) {
+        var optimized = Configuration.Optimizer(this, offspring, Task, DataRecord);
+        offspring = optimized.Item1;
+        evaluationCount += Configuration.OptimizationIterations;
+        return optimized.Item2;
+      }
+
+      evaluationCount++;
+      return Configuration.Evaluate(this, offspring, Task, DataRecord);
+    }
+
+    #endregion Steps shared by the main loops
+
     #region Helpers
 
     public void ComputeScores() {
@@ -229,7 +199,7 @@ namespace GPSR.Core {
         p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
         p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
         p.MAE = Statistics.MAE(p.TrueResults, p.EstimatedResults);
-        p.LD = Metrics.LD.ComputeScore(p);
+        p.DL = Metrics.DL.ComputeScore(p);
       }
     }
 
@@ -242,7 +212,7 @@ namespace GPSR.Core {
         var p = population[i];
         p.CompiledDelegate = null;
         p.Update(dr);
-        Evaluate(this, p, Task, dr);
+        Configuration.Evaluate(this, p, Task, dr);
 
         p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
         p.PearsonR2 = p.PearsonR * p.PearsonR;
@@ -250,7 +220,7 @@ namespace GPSR.Core {
         p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
         p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
         p.MAE = Statistics.MAE(p.TrueResults, p.EstimatedResults);
-        p.LD = Metrics.LD.ComputeScore(p);
+        p.DL = Metrics.DL.ComputeScore(p);
       }
     }
 
@@ -266,28 +236,28 @@ namespace GPSR.Core {
       return Evaluation.PredictStack(best, dr);
     }
 
-    private double OrderByScore(RPN<Symbol> p, EvaluationMetric m = EvaluationMetric.NMSE) {
+    protected static double OrderByScore(RPN<Symbol> p, EvaluationMetric m = EvaluationMetric.NMSE) {
       return m switch {
         EvaluationMetric.PearsonR => 1.0 - Math.Abs(p.PearsonR),
-        EvaluationMetric.PearsonR2 => 1.0 - p.PearsonR2,
+        EvaluationMetric.R2 => 1.0 - p.PearsonR2,
         EvaluationMetric.NMSE => p.NMSE,
         EvaluationMetric.RMSE => p.RMSE,
         EvaluationMetric.MRE => p.MRE,
         EvaluationMetric.MAE => p.MAE,
-        EvaluationMetric.LD => p.LD,
+        EvaluationMetric.DL => p.DL,
         _ => throw new ArgumentException("Unsupported metric")
       };
     }
 
-    private double[] GetScores(EvaluationMetric metric) {
+    protected double[] GetScores(EvaluationMetric metric) {
       return metric switch {
         EvaluationMetric.PearsonR => population.Select(x => x.PearsonR).ToArray(),
-        EvaluationMetric.PearsonR2 => population.Select(x => x.PearsonR2).ToArray(),
+        EvaluationMetric.R2 => population.Select(x => x.PearsonR2).ToArray(),
         EvaluationMetric.NMSE => population.Select(x => x.NMSE).ToArray(),
         EvaluationMetric.RMSE => population.Select(x => x.RMSE).ToArray(),
         EvaluationMetric.MAE => population.Select(x => x.MAE).ToArray(),
         EvaluationMetric.MRE => population.Select(x => x.MRE).ToArray(),
-        EvaluationMetric.LD => population.Select(x => x.LD).ToArray(),
+        EvaluationMetric.DL => population.Select(x => x.DL).ToArray(),
         _ => throw new ArgumentException("Unsupported metric: " + metric)
       };
     }

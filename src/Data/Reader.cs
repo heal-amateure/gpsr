@@ -1,4 +1,5 @@
-﻿using GPSR.Utils;
+﻿using GPSR.Data.Configuration;
+using GPSR.Utils;
 using System.Globalization;
 
 namespace GPSR.Data {
@@ -19,6 +20,19 @@ namespace GPSR.Data {
 
 
   public static class ProtoDataReader {
+
+    // Reads the numeric columns given by variables (null = all columns) of the configured file.
+    public static DataSet ReadDataset(DataSetConfiguration configuration, IEnumerable<string>? variables = null) {
+      var s = ReadDataset_Numeric(new FastRandom(), configuration.ResolveFilePath(), variables?.ToList());
+      string id = configuration.Id ?? s.Id, name = configuration.Name ?? s.Name;
+
+      s.Configuration.Update(configuration);
+      s.Id = id;
+      s.Name = name;
+      foreach (var series in s.Series.Values) series.ParentId = id;
+      return s;
+    }
+
     public static DataSet ReadDataset(FastRandom rng, string filepath, Dictionary<string, Tuple<SupportedSeriesTypes, string>> vardict) {
       var s = new DataSet(Utils.Misc.GenerateId(rng, 10), null);
       s.Name = Path.GetFileNameWithoutExtension(filepath);
@@ -59,7 +73,7 @@ namespace GPSR.Data {
                 s.Series[name].Values.Add(line[dict[name]]);
                 break;
               case SupportedSeriesTypes.Double:
-                s.Series[name].Values.Add(double.Parse(line[dict[name]]));
+                s.Series[name].Values.Add(double.Parse(line[dict[name]], CultureInfo.InvariantCulture));
                 break;
             }
           }
@@ -88,7 +102,7 @@ namespace GPSR.Data {
           var line = lines[i].Split(';');
 
           foreach (var name in variables) {
-            s.Series[name].Values.Add(double.Parse(line[dict[name]]));
+            s.Series[name].Values.Add(double.Parse(line[dict[name]], CultureInfo.InvariantCulture));
           }
 
         }

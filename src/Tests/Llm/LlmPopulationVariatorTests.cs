@@ -1,4 +1,6 @@
 using GPSR.Core;
+using GPSR.Core.Algorithms;
+using GPSR.Core.Configuration;
 using GPSR.Core.Operators;
 using GPSR.Data;
 using GPSR.Llm;
@@ -146,10 +148,11 @@ namespace GPSR.Tests.Llm {
         DomainKnowledge = "V is the volume of a torus."
       });
 
-      var alg = CreateAlgorithm(generations: 6);
-      alg.PopulationVariator = variator.VariateAsync;
-      alg.VariationInjectionRate = 0.3;
-      alg.WaitForPopulationVariation = true; // every generation consumes a fresh round
+      var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 6);
+      config.PopulationVariator = variator.VariateAsync;
+      config.VariationInjectionRate = 0.3;
+      config.WaitForPopulationVariation = true; // every generation consumes a fresh round
+      var alg = new NSGAIILLM(config);
       Fit(alg);
 
       Assert.Null(alg.LastVariationError);
@@ -170,9 +173,10 @@ namespace GPSR.Tests.Llm {
 
     [Fact]
     public void NSGAII_SurvivesFailingLlm() {
-      var alg = CreateAlgorithm(generations: 3);
-      alg.PopulationVariator = new LlmPopulationVariator(new FakeChatClient(_ => throw new HttpRequestException("offline"))).VariateAsync;
-      alg.WaitForPopulationVariation = true;
+      var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 3);
+      config.PopulationVariator = new LlmPopulationVariator(new FakeChatClient(_ => throw new HttpRequestException("offline"))).VariateAsync;
+      config.WaitForPopulationVariation = true;
+      var alg = new NSGAIILLM(config);
       Fit(alg);
 
       Assert.Contains("All LLM requests failed", alg.LastVariationError);
@@ -181,16 +185,45 @@ namespace GPSR.Tests.Llm {
 
     [Fact]
     public void NSGAII_EmptyPoolKeepsRunDeterministic() {
-      var reference = CreateAlgorithm(generations: 4);
+      var reference = new NSGAII(Configure(new NSGAIIAlgorithmConfiguration(), generations: 4));
       Fit(reference);
 
-      var withEmptyVariator = CreateAlgorithm(generations: 4);
-      withEmptyVariator.PopulationVariator = (_, _, _) => System.Threading.Tasks.Task.FromResult<IReadOnlyList<VariationCandidate>>([]);
-      withEmptyVariator.WaitForPopulationVariation = true;
+      var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 4);
+      config.PopulationVariator = (_, _, _) => System.Threading.Tasks.Task.FromResult<IReadOnlyList<VariationCandidate>>([]);
+      config.WaitForPopulationVariation = true;
+      var withEmptyVariator = new NSGAIILLM(config);
       Fit(withEmptyVariator);
 
       Assert.Equal(reference.BestProgramRPN, withEmptyVariator.BestProgramRPN);
       Assert.Equal(reference.EvaluationCount, withEmptyVariator.EvaluationCount);
+    }
+
+    // With a variator that waits and always gives the same answer, only the seed may matter.
+    [Fact]
+    public void NSGAIILLM_IsDeterministicForEveryDegreeOfParallelism() {
+      NSGAIILLM Run(int degreeOfParallelism) {
+        var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 6);
+        config.PopulationVariator = new LlmPopulationVariator(new FakeChatClient(MutateEveryTarget)).VariateAsync;
+        config.VariationInjectionRate = 0.3;
+        config.WaitForPopulationVariation = true;
+        config.MaxDegreeOfParallelism = degreeOfParallelism;
+        var alg = new NSGAIILLM(config);
+        Fit(alg);
+        return alg;
+      }
+
+      var sequential = Run(1);
+      var parallel = Run(-1);
+      Assert.True(sequential.VariationFeedback.Injected > 0);
+      Assert.Equal(sequential.VariationFeedback.Injected, parallel.VariationFeedback.Injected);
+      Assert.Equal(sequential.BestProgramRPN, parallel.BestProgramRPN);
+      Assert.Equal(sequential.MeanLength, parallel.MeanLength);
+      Assert.Equal(sequential.EvaluationCount, parallel.EvaluationCount);
+    }
+
+    [Fact]
+    public void NSGAIILLM_RequiresVariator() {
+      Assert.Throws<InvalidOperationException>(() => Fit(new NSGAIILLM(Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 1))));
     }
 
     // --- helpers -----------------------------------------------------------------------------------
@@ -207,20 +240,18 @@ namespace GPSR.Tests.Llm {
       return "{\"mutations\":[" + string.Join(",", mutations) + "]}";
     }
 
-    private static Algorithm CreateAlgorithm(int generations) {
-      var alg = new Algorithm(new FastRandom(1), generations: generations, populationSize: 30,
-        symbolCount: 15, nestingDepth: 6, crossoverRate: 0.9, mutationRate: 0.25, elites: 1) {
-        SelectedNonterminals = [Functions.Addition, Functions.Subtraction, Functions.Multiplication, Functions.Sine, Functions.Pi],
-        Breed = Creation.BreedConstrained,
-        Crossover = Crossing.Cross,
-        Mutators = [Mutation.MutateReplaceSubtree, Mutation.MutateTerminateSubtree],
-        Evaluate = Evaluation.EvaluateProgram,
-        UseParallelization = true,
-        UseDeterministicParallelization = true,
-        DeterministicSeed = 1,
-        OptimizationIterations = 3
-      };
-      return alg;
+    private static T Configure<T>(T config, int generations) where T : AlgorithmConfiguration {
+      config.Generations = generations;
+      config.PopulationSize = 30;
+      config.SymbolCount = 15;
+      config.NestingDepth = 6;
+      config.CrossoverRate = 0.9;
+      config.SelectedNonterminals = [Functions.Addition, Functions.Subtraction, Functions.Multiplication, Functions.Sine, Functions.Pi];
+      config.Mutators = [Mutation.MutateReplaceSubtree, Mutation.MutateTerminateSubtree];
+      config.Evaluate = Evaluation.EvaluateProgram;
+      config.Seed = 1;
+      config.OptimizationIterations = 3;
+      return config;
     }
 
     private static void Fit(Algorithm alg) {

@@ -5,6 +5,7 @@ using GPSR.Data;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GPSR.Core.Algorithms;
 
 namespace GPSR.Core.Operators {
 
@@ -29,7 +30,7 @@ namespace GPSR.Core.Operators {
   // Only once RowCount is large enough (roughly >= 10^4-10^5 rows) to amortize per-call kernel
   // launch/transfer overhead. For small datasets (e.g. the ~1000-row samples in Program.cs) the
   // CPU evaluators (EvaluateStack/EvaluateProgram) will typically still be faster - use EvaluateGPU
-  // only for large-row-count workloads, and benchmark before switching pgp.Evaluate over to it.
+  // only for large-row-count workloads, and benchmark before switching pgp.Configuration.Evaluate over to it.
   //
   // SUPPORTED OPERATORS
   // Only a subset of Functions.All is implemented on the GPU kernel (the ones that are simple,
@@ -166,7 +167,7 @@ namespace GPSR.Core.Operators {
       }
     }
 
-    // Same contract as Evaluation.EvaluateStack/EvaluateProgram (assignable to pgp.Evaluate):
+    // Same contract as Evaluation.EvaluateStack/EvaluateProgram (assignable to pgp.Configuration.Evaluate):
     // evaluates the program over every row of `data`, fills TrueResults/EstimatedResults, and
     // returns the task's configured score, or NaN to signal a rejected/invalid program.
     public static double EvaluateGPU(Algorithm pgp, RPN<Symbol> p, Task t, DataRecord data) {

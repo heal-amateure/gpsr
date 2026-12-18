@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace GPSR.Core.Metrics {
-  public class PearsonR2 : IMetric {
-    public string Name { get => "PearsonR2"; }
-    public EvaluationMetric Metric { get => EvaluationMetric.PearsonR2; }
+  public class R2 : IMetric {
+    public string Name { get => "R2"; }
+    public EvaluationMetric Metric { get => EvaluationMetric.R2; }
     public OptimizationDirection Direction { get => OptimizationDirection.Maximize; }
 
     public double GetMaxValue() {
