@@ -256,7 +256,7 @@ namespace GPSR.Core.Algorithms {
     private double ScoreAgainst(RPN<Symbol> p, List<double> actual) {
       if (p.EstimatedResults.Count != actual.Count) return double.NaN;
       var probe = new RPN<Symbol>(p) { TrueResults = actual }; // actual is only read
-      return Task.Score.Compute(probe);
+      return Task.Score.Compute(probe, DataRecord);
     }
 
     // Fills the diversity objective using pairwise phenotypic (estimated-output) distance across

@@ -37,7 +37,11 @@ namespace GPSR.Demo {
 
 
       // --- print training results/stats
+      // Models are selected on the training data only: the best one by the task metric and the one
+      // with the shortest description length (Kronberger et al. 2026). The test set only scores them.
       alg.ComputeScores();
+      var best = alg.GetBestProgram(alg.Task.Metric);
+      var bestDL = alg.GetBestProgram(Core.EvaluationMetric.DL);
 
       Console.WriteLine();
       Console.WriteLine();
@@ -50,35 +54,38 @@ namespace GPSR.Demo {
       Console.WriteLine($"Eval Metric:        {alg.Task.Metric}");
       Console.WriteLine($"Eval Criteria:      {string.Join(", ", alg.Task.OptimizationTargets)}");
       Console.WriteLine();
-      Console.WriteLine($"Best Program RPN:   {alg.BestProgramRPN}");
-      Console.WriteLine($"Best Program INF:   {alg.BestProgram}");
+      Console.WriteLine($"Best Program RPN:   {best}");
+      Console.WriteLine($"Best Program INF:   {best.ToInfixString()}");
       Console.WriteLine();
-      PrintScores(alg);
+      PrintScores(best);
 
-      // --- print test results/stats
+      Console.WriteLine("Training Results (best DL):");
+      Console.WriteLine();
+      Console.WriteLine($"Best Program RPN:   {bestDL}");
+      Console.WriteLine($"Best Program INF:   {bestDL.ToInfixString()}");
+      Console.WriteLine();
+      PrintScores(bestDL);
+
+      // --- print test results/stats of the models selected on the training data
       if (testSet == null) return;
-      alg.ComputeScores(testSet);
-      Console.WriteLine("Test Results:");
+      Console.WriteLine($"Test Results (best {alg.Task.Metric} on training):");
       Console.WriteLine();
-      PrintScores(alg);
+      PrintScores(alg.Score(best, testSet));
 
-      // --- print test results/stats with DL as the evaluation metric
-      alg.Task.Metric = Core.EvaluationMetric.DL;      
-      Console.WriteLine("Test Results (DL):");
-      Console.WriteLine();      
-      Console.WriteLine($"Best Program INF:   {alg.BestProgram}");
-      PrintScores(alg);
+      Console.WriteLine("Test Results (best DL on training):");
+      Console.WriteLine();
+      PrintScores(alg.Score(bestDL, testSet));
     }
 
-    private static void PrintScores(Algorithm alg) {
-      Console.WriteLine($"Best NMSE:          {alg.BestProgramNMSE}");
-      Console.WriteLine($"Best RMSE:          {alg.BestProgramRMSE}");
-      Console.WriteLine($"Best MAE:           {alg.BestProgramMAE}");
-      Console.WriteLine($"Best MRE:           {alg.BestProgramMRE}");
-      Console.WriteLine($"Best Pearson R:     {alg.BestProgramPearsonR}");
-      Console.WriteLine($"Best Pearson R2:    {alg.BestProgramPearsonR2}");
-      Console.WriteLine($"Best R2:            {alg.BestProgramR2}");
-      Console.WriteLine($"Best DL:            {alg.BestProgramDL}");
+    private static void PrintScores(Core.RPN<Core.Symbol> p) {
+      Console.WriteLine($"NMSE:               {p.NMSE}");
+      Console.WriteLine($"RMSE:               {p.RMSE}");
+      Console.WriteLine($"MAE:                {p.MAE}");
+      Console.WriteLine($"MRE:                {p.MRE}");
+      Console.WriteLine($"Pearson R:          {p.PearsonR}");
+      Console.WriteLine($"Pearson R2:         {p.PearsonR2}");
+      Console.WriteLine($"R2:                 {p.R2}");
+      Console.WriteLine($"DL:                 {p.DL}");
       Console.WriteLine();
     }
   }

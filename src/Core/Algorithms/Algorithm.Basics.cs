@@ -200,40 +200,55 @@ namespace GPSR.Core.Algorithms {
 
     #region Helpers
 
+    // All scores of the population on the training data.
     public void ComputeScores() {
-      for (int i = 0; i < population.Length; i++) {
-        var p = population[i];
-        p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
-        p.PearsonR2 = p.PearsonR * p.PearsonR;
-        p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
-        p.RMSE = Statistics.RMSE(p.TrueResults, p.EstimatedResults);
-        p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
-        p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
-        p.MAE = Statistics.MAE(p.TrueResults, p.EstimatedResults);
-        p.DL = Metrics.DL.ComputeScore(p);
-      }
+      foreach (var p in population) SetAllScores(p, DataRecord);
     }
 
+    // Re-evaluates the population on ds and stores those scores (the BestProgram* statistics then
+    // rank by them). To test a model selected on the training data, use Score(program, ds) instead.
     public void ComputeScores(DataSet ds) {
-      var data = ds.GetArray(Task.VariableIndices.Keys.ToList());
-      var targetVarIdx = Task.VariableIndices[Task.TargetVariable];
-      DataRecord dr = new DataRecord { Data = data, RowCount = ds.RowCount, TargetIndex = targetVarIdx };
-
-      for (int i = 0; i < population.Length; i++) {
-        var p = population[i];
+      var dr = CreateDataRecord(ds);
+      foreach (var p in population) {
         p.CompiledDelegate = null;
         p.Update(dr);
         Configuration.Evaluate(this, p, Task, dr);
-
-        p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
-        p.PearsonR2 = p.PearsonR * p.PearsonR;
-        p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
-        p.RMSE = Statistics.RMSE(p.TrueResults, p.EstimatedResults);
-        p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
-        p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
-        p.MAE = Statistics.MAE(p.TrueResults, p.EstimatedResults);
-        p.DL = Metrics.DL.ComputeScore(p);
+        SetAllScores(p, dr);
       }
+    }
+
+    // Best program of the population by metric, ranked by the scores currently stored (those of the
+    // training data after Fit and ComputeScores()). Call ComputeScores() first for metrics that are
+    // not computed during the run.
+    public RPN<Symbol> GetBestProgram(EvaluationMetric metric) =>
+      population.OrderBy(x => OrderByScore(x, metric)).First();
+
+    // A copy of program with all scores on ds; the population stays unchanged. If the program is not
+    // evaluable on ds, the scores are NaN.
+    public RPN<Symbol> Score(RPN<Symbol> program, DataSet ds) {
+      var dr = CreateDataRecord(ds);
+      var copy = program.CloneDeep();
+      copy.Update(dr);
+      if (double.IsNaN(Configuration.Evaluate(this, copy, Task, dr))) {
+        copy.Score = copy.PearsonR = copy.PearsonR2 = copy.R2 = copy.RMSE = copy.NMSE = copy.MRE = copy.MAE = copy.DL = double.NaN;
+        return copy;
+      }
+      SetAllScores(copy, dr);
+      return copy;
+    }
+
+    private DataRecord CreateDataRecord(DataSet ds) =>
+      new DataRecord { Data = ds.GetArray(Task.VariableIndices.Keys.ToList()), RowCount = ds.RowCount, TargetIndex = Task.VariableIndices[Task.TargetVariable] };
+
+    private static void SetAllScores(RPN<Symbol> p, DataRecord dr) {
+      p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
+      p.PearsonR2 = p.PearsonR * p.PearsonR;
+      p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
+      p.RMSE = Statistics.RMSE(p.TrueResults, p.EstimatedResults);
+      p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
+      p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
+      p.MAE = Statistics.MAE(p.TrueResults, p.EstimatedResults);
+      p.DL = Metrics.DL.ComputeScore(p, dr);
     }
 
     // Predicts the target with the best program; ds only needs the input variables.

@@ -48,7 +48,7 @@ namespace GPSR.Core.Operators {
         program.TrueResults[i] = data.Data[targetIdx * data.RowCount + i]; // not necessary to do this in every evaluation, but it is more convenient to have the true values stored in the program for later use (e.g. for statistics)
         program.EstimatedResults[i] = result;
       }
-      program.Score = task.Score.Compute(program);
+      program.Score = task.Score.Compute(program, data);
       return program.Score;
     }
 

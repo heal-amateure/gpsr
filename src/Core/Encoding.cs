@@ -13,7 +13,7 @@ namespace GPSR.Core {
     public double RMSE { get; set; } = double.NaN;
     public double MAE { get; set; } = double.NaN;
     public double MRE { get; set; } = double.NaN;
-    public double DL { get; set; } = double.NaN; // description length = L(H) + L(D|H) = length of the expression + length of the data given the expression, where the latter is estimated by NMSE
+    public double DL { get; set; } = double.NaN; // description length in nats (Kronberger et al. 2026, see Metrics/DL.cs)
 
     public int EvaluationCapacity { get; set; }
 

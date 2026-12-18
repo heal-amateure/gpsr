@@ -240,7 +240,7 @@ namespace GPSR.Core.Operators {
         p.EstimatedResults[row] = result;
       }
 
-      p.Score = t.Score.Compute(p);
+      p.Score = t.Score.Compute(p, data);
       return p.Score;
     }
 

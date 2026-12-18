@@ -73,7 +73,7 @@ namespace GPSR.Core.Operators {
         ArrayPool<double>.Shared.Return(estBuffer);
       }
 
-      p.Score = t.Score.Compute(p);
+      p.Score = t.Score.Compute(p, data);
       return p.Score;
     }
 

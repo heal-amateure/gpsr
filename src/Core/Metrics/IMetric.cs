@@ -17,5 +17,7 @@ namespace GPSR.Core.Metrics {
     double GetScoreCummulative(double score);
     public static double ComputeScore(RPN<Symbol> p) => throw new NotImplementedException("Use specific metric implementations to compute scores.");
     public double Compute(RPN<Symbol> p);
+    // Score of p, which was evaluated on data. Only metrics that re-evaluate the program (DL) need data.
+    public double Compute(RPN<Symbol> p, GPSR.Data.DataRecord data) => Compute(p);
   }
 }
