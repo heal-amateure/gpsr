@@ -41,6 +41,13 @@ namespace GPSR.Core {
 
     // Configured optimization targets with Accuracy replaced by the name of the target variable
     public IReadOnlySet<string> OptimizationTargets { get; private set; }
+    // Optimization targets that are variables: TargetVariable first, then the further target
+    // variables in configured order (scored against the same program by NSGA-II).
+    public IReadOnlyList<string> TargetVariables { get; private set; }
+    public IEnumerable<string> AdditionalTargetVariables => TargetVariables.Skip(1);
+    // Columns a data set needs for this task: input variables and all target variables.
+    public IEnumerable<string> DataVariables => InputVariables.Concat(TargetVariables).Distinct();
+    public static bool IsVariableTarget(string target) => target is not (OptimizationTarget.Complexity or OptimizationTarget.Diversity or OptimizationTarget.Accuracy);
     public IReadOnlyDictionary<string, double> OptimizationTargetWeights { get; private set; } // [0-1] weights for each optimization target
 
     // Value ranges used to draw constants. Per variable, the configured limits win; every input and
@@ -66,11 +73,12 @@ namespace GPSR.Core {
       Refresh();
     }
 
-    // The first optimization target is the target variable.
+    // The first optimization target that is a variable is the target variable; further variables
+    // are additional targets (e.g. {"V", "R", Complexity}).
     public Task(string name, IList<string> inputVariables, HashSet<string> optimizationTargets, EvaluationMetric metric = EvaluationMetric.NMSE, OptimizationDirection optimizationDirection = OptimizationDirection.Minimize, Dictionary<string, double> optimizationTargetWeights = null)
       : this(new TaskConfiguration {
         Name = name,
-        TargetVariable = optimizationTargets.First(),
+        TargetVariable = optimizationTargets.FirstOrDefault(IsVariableTarget) ?? optimizationTargets.First(),
         InputVariables = inputVariables,
         OptimizationTargets = optimizationTargets.ToList(),
         OptimizationTargetWeights = optimizationTargetWeights,
@@ -104,6 +112,9 @@ namespace GPSR.Core {
 
     // Called by Algorithm.Fit.
     internal void Prepare(DataSet trainingData) {
+      foreach (var name in TargetVariables)
+        if (trainingData.Series.GetValueOrDefault(name) is not Series<double>)
+          throw new ArgumentException($"Target variable '{name}' is not a numeric series of data set '{trainingData.Name}'.", nameof(trainingData));
       dataLimits = ComputeDataLimits(trainingData);
       Refresh(); // settings may have been changed directly on Configuration
     }
@@ -141,6 +152,7 @@ namespace GPSR.Core {
       string Resolve(string target) => target == OptimizationTarget.Accuracy ? TargetVariable : target;
 
       OptimizationTargets = Configuration.OptimizationTargets.Select(Resolve).ToHashSet();
+      TargetVariables = OptimizationTargets.Where(t => t != TargetVariable && IsVariableTarget(t)).Prepend(TargetVariable).ToList();
       OptimizationTargetWeights = Configuration.OptimizationTargetWeights?.ToDictionary(x => Resolve(x.Key), x => x.Value)
         ?? OptimizationTargets.ToDictionary(x => x, _ => 1.0 / OptimizationTargets.Count);
 

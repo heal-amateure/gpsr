@@ -7,7 +7,10 @@ namespace GPSR.Core.Configuration {
     public IList<string> InputVariables { get; set; } = new List<string>();
 
     // Objectives: Accuracy (= Metric on the target variable, may also be given as the name of the
-    // target variable), Complexity, Diversity. Only NSGA-II uses more than the accuracy.
+    // target variable), Complexity, Diversity, and the name of any other numeric variable of the data
+    // set: the same program is then also scored (with Metric) against that variable. Such additional
+    // targets may even be input variables. Only NSGA-II uses more than the accuracy; evaluation,
+    // constant optimization and Predict always refer to TargetVariable.
     public List<string> OptimizationTargets { get; set; } = [OptimizationTarget.Accuracy];
     public Dictionary<string, double>? OptimizationTargetWeights { get; set; } // [0-1] per optimization target, null = equal weights
 
@@ -26,11 +29,16 @@ namespace GPSR.Core.Configuration {
       Require(InputVariables.Distinct().Count() == InputVariables.Count, "task.inputVariables contains duplicates.");
       Require(!InputVariables.Contains(TargetVariable), $"task.targetVariable '{TargetVariable}' must not be an input variable.");
 
-      string[] known = [OptimizationTarget.Accuracy, TargetVariable, OptimizationTarget.Complexity, OptimizationTarget.Diversity];
+      // Any other name is a further target variable; whether the data contains it is checked by Algorithm.Fit.
       foreach (var target in OptimizationTargets.Concat(OptimizationTargetWeights?.Keys ?? Enumerable.Empty<string>()))
-        Require(known.Contains(target), $"task: unknown optimization target '{target}' (known: {string.Join(", ", known)}).");
+        Require(!string.IsNullOrWhiteSpace(target), "task: optimization targets must not be empty.");
+      string Resolve(string target) => target == OptimizationTarget.Accuracy ? TargetVariable : target;
       Require(OptimizationTargets.Contains(OptimizationTarget.Accuracy) || OptimizationTargets.Contains(TargetVariable),
-        $"task.optimizationTargets must contain '{OptimizationTarget.Accuracy}'.");
+        $"task.optimizationTargets must contain '{OptimizationTarget.Accuracy}' (or the target variable '{TargetVariable}').");
+      Require(OptimizationTargets.Select(Resolve).Distinct().Count() == OptimizationTargets.Count,
+        "task.optimizationTargets contains duplicates (Accuracy is the target variable).");
+      foreach (var key in OptimizationTargetWeights?.Keys ?? Enumerable.Empty<string>())
+        Require(OptimizationTargets.Select(Resolve).Contains(Resolve(key)), $"task.optimizationTargetWeights: '{key}' is not an optimization target.");
 
       foreach (var (name, limits) in VariableLimits)
         Require(limits.Item1 <= limits.Item2, $"task.variableLimits.{name}: minimum exceeds maximum.");

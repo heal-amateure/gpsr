@@ -14,7 +14,7 @@ namespace GPSR.Demo {
       const int algorithmSeed = -1;
       int effectiveDataSeed = FastRandom.ResolveSeed(dataSeed);
       var dataRng = new FastRandom(effectiveDataSeed);
-      
+
 
       // --- setup sample data set "geotorus"
       var targetVariable = GeoTorus_TargetVariable_Volume;
@@ -33,6 +33,7 @@ namespace GPSR.Demo {
         TargetVariable = targetVariable,
         InputVariables = inputVariables,
         OptimizationTargets = [OptimizationTarget.Accuracy, OptimizationTarget.Complexity],
+        OptimizationTargetWeights = new() { ["Accuracy"] = 0.6, ["Complexity"] = 0.3 },
         Metric = EvaluationMetric.NMSE,
         OptimizationDirection = OptimizationDirection.Minimize
         // VariableLimits: not set, taken from the training data

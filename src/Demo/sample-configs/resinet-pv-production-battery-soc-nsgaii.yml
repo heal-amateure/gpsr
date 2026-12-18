@@ -1,0 +1,48 @@
+# PV production and battery state of charge from weather data: two target variables plus complexity.
+# One formula is scored against both targets (NSGA-II objectives: NMSE for pvProduction, NMSE for
+# batterySOC, number of tokens). The front shows the trade-off between the two targets and size.
+# targetVariable (pvProduction) is the main target: evaluation, constant optimization, the reported
+# best program and the test scores refer to it; batterySOC is reported per generation in the log.
+
+algorithm:
+  type: NSGAII
+  generations: 200
+  populationSize: 200
+  symbolCount: 30
+  nestingDepth: 8
+  crossoverRate: 0.9
+  mutationRate: 0.3
+  selectedNonterminals: [Addition, Subtraction, Multiplication, AnalyticQuotient, ProtectedLogarithm, HyperbolicTangent]
+  mutators: [MutateReplaceSubtree, MutateTerminateSubtree]
+  evaluate: EvaluateProgram
+  optimizer: OptimizeCoefficientsAndConstants   # tunes the constants for pvProduction only
+  optimizationIterations: 5
+  logStatistics: true
+  seed: 7                                        # >= 0: reproducible, < 0: random
+
+task:
+  name: Resinet PV production and battery SOC
+  targetVariable: pvProduction
+  # union of the reduced variable sets of both targets (see ProgrammaticDemo.cs)
+  inputVariables: [globalRadiation, globalRadiationSum2h, globalRadiationSum7to12h, age, hoursAfterSunrise]
+  optimizationTargets: [Accuracy, batterySOC, Complexity]   # Accuracy = pvProduction
+  optimizationTargetWeights: { Accuracy: 0.4, batterySOC: 0.4, Complexity: 0.2 }
+  metric: NMSE                                   # scale-free, so both targets are comparable
+  variableLimits:            # value range of random constants; variables not listed here (e.g. the
+                             # target pvProduction) get the [min, max] of the training data
+    globalRadiation: [0, 1000]
+    globalRadiationSum2h: [0, 1000]
+    globalRadiationSum7to12h: [0, 5000]
+    age: [0, 10]
+    hoursAfterSunrise: [0, 24]
+  partitioning:
+    shuffle: true
+    shuffleSeed: 7
+    training: { start: 0, count: 2000 }
+    test: { start: 2000, count: 2000 }
+
+dataSource:
+  type: DataSet
+  name: resinet
+  description: Photovoltaic systems with battery storage
+  filePath: ../sample-data/resinet.csv

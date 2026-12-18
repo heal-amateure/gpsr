@@ -137,7 +137,7 @@ namespace GPSR.Tests.Configuration {
     [Fact]
     public void SampleConfigurations_AreValid() {
       var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "sample-configs"));
-      Assert.Equal(4, files.Length);
+      Assert.Equal(5, files.Length);
       foreach (var file in files) {
         var config = Parser.ParseFile(file);
         // relative to the configuration file, not to the working directory

@@ -12,7 +12,7 @@ namespace GPSR.Demo {
       // Settings can still be changed in code at this point, e.g. config.Algorithm.Generations = 10;
 
       var modelingTask = new Core.Task(config.Task);
-      DataSet ds = ProtoDataReader.ReadDataset((DataSetConfiguration)config.DataSource, modelingTask.VariableIndices.Keys);
+      DataSet ds = ProtoDataReader.ReadDataset((DataSetConfiguration)config.DataSource, modelingTask.DataVariables);
       var (trainingSet, testSet) = modelingTask.Partition(ds);
       if (modelingTask.EffectiveShuffleSeed is int shuffleSeed)
         Console.WriteLine($"Shuffle seed:       {shuffleSeed}{(config.Task.Partitioning.ShuffleSeed < 0 ? " (random)" : "")}");

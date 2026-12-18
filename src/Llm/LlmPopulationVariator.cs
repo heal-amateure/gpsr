@@ -157,7 +157,7 @@ namespace GPSR.Llm {
         else if (target == OptimizationTarget.Diversity)
           objectives.Add("diversity: phenotypic distance to the other individuals (higher is better)");
         else
-          objectives.Add(target);
+          objectives.Add($"accuracy: {task.Score.Name} of the prediction of '{target}' by the same formula ({(task.OptimizationDirection == OptimizationDirection.Minimize ? "lower" : "higher")} is better)");
       }
 
       var sb = new StringBuilder();

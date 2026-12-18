@@ -65,6 +65,11 @@ namespace GPSR.Core.Algorithms {
 
       // Index of the accuracy objective (the metric-driven target variable), or -1 if not present.
       int accuracyObjectiveIndex = Array.IndexOf(targets, Task.TargetVariable);
+      // Further target variables, e.g. R in [V, R, Complexity]: the same program is scored with
+      // Task.Metric against their training values.
+      AdditionalTarget[] additionalTargets = Task.AdditionalTargetVariables
+        .Select(t => new AdditionalTarget(t, Array.IndexOf(targets, t), new List<double>(DataSet.GetDoubleSeries(t).Values)))
+        .ToArray();
       int complexityObjectiveIndex = Array.IndexOf(targets, OptimizationTarget.Complexity);
       int diversityObjectiveIndex = Array.IndexOf(targets, OptimizationTarget.Diversity);
 
@@ -81,6 +86,7 @@ namespace GPSR.Core.Algorithms {
 
       // --- evaluate objectives for the initial population and rank it for the first tournament ---
       ComputeAccuracyAndComplexityObjectives(population, combinedObj, n, accuracyObjectiveIndex, complexityObjectiveIndex);
+      ComputeAdditionalTargetObjectives(population, combinedObj, n, additionalTargets);
       ComputeDiversityObjective(population, combinedObj, n, diversityObjectiveIndex);
       FastNonDominatedSort(combinedObj, n, rank);
       ComputeCrowdingDistances(combinedObj, n, rank, weights, crowd);
@@ -142,6 +148,7 @@ namespace GPSR.Core.Algorithms {
         Array.Copy(offspring, 0, combinedPop, n, n);
 
         ComputeAccuracyAndComplexityObjectives(offspring, combinedObj, n, accuracyObjectiveIndex, complexityObjectiveIndex, destinationOffset: n);
+        ComputeAdditionalTargetObjectives(offspring, combinedObj, n, additionalTargets, destinationOffset: n);
         ComputeDiversityObjective(combinedPop, combinedObj, 2 * n, diversityObjectiveIndex);
 
         int[] combinedRank = new int[2 * n];
@@ -184,11 +191,18 @@ namespace GPSR.Core.Algorithms {
           var best = accuracyObjectiveIndex >= 0
             ? population[front0.OrderBy(i => combinedObj[i][accuracyObjectiveIndex]).First()]
             : population.OrderBy(x => OrderByScore(x, Task.Metric)).First();
+          // Best score per further target variable within the front (objectives are in minimization form).
+          string additionalScores = string.Concat(additionalTargets.Select(t => {
+            double v = front0.Min(i => combinedObj[i][t.ObjectiveIndex]);
+            if (Task.OptimizationDirection == OptimizationDirection.Maximize) v = -v;
+            return $"Best {t.Name} ({Task.Score.Name}): {v:f4}, ";
+          }));
 
           Console.WriteLine(
             $"Gen: {g + 1:d4}, " +
             $"Front0 size: {front0.Count()}/{n}, " +
-            $"Best Score ({Task.Score.Name}): {best.Score:f4}, " +            
+            $"Best Score ({Task.Score.Name}): {best.Score:f4}, " +
+            additionalScores +
             $"MeanSize: {population.Select(x => x.Count).Average():f2}, " +
             $"MedSize: {population.Select(x => x.Count).Median():f2}" +
             logSuffix);
@@ -217,6 +231,32 @@ namespace GPSR.Core.Algorithms {
           obj[complexityObjectiveIndex] = p.Count;
         }
       }
+    }
+
+    private sealed record AdditionalTarget(string Name, int ObjectiveIndex, List<double> Actual);
+
+    // Fills the objectives of the further target variables for pop[0..count), writing into
+    // destination[destinationOffset + i], in minimization form like the accuracy objective. A score
+    // that cannot be computed (NaN, e.g. R2 of a constant variable) counts as the worst value.
+    private void ComputeAdditionalTargetObjectives(RPN<Symbol>[] pop, double[][] destination, int count, AdditionalTarget[] targets, int destinationOffset = 0) {
+      if (targets.Length == 0) return;
+      bool minimize = Task.OptimizationDirection == OptimizationDirection.Minimize;
+
+      Parallel.For(0, count, ParallelOptions, i => {
+        var obj = destination[destinationOffset + i];
+        foreach (var target in targets) {
+          double score = ScoreAgainst(pop[i], target.Actual);
+          obj[target.ObjectiveIndex] = double.IsNaN(score) ? double.PositiveInfinity : minimize ? score : -score;
+        }
+      });
+    }
+
+    // Task.Metric of the program's training estimates against other true values. Works on a copy,
+    // so the program's own scores (which belong to Task.TargetVariable) stay unchanged.
+    private double ScoreAgainst(RPN<Symbol> p, List<double> actual) {
+      if (p.EstimatedResults.Count != actual.Count) return double.NaN;
+      var probe = new RPN<Symbol>(p) { TrueResults = actual }; // actual is only read
+      return Task.Score.Compute(probe);
     }
 
     // Fills the diversity objective using pairwise phenotypic (estimated-output) distance across

@@ -50,6 +50,8 @@ dataSource:
   filePath: ../sample-data/geo-torus.csv                     # relative to the configuration file
 ```
 
+`optimizationTargets` takes `Accuracy` (the metric on `targetVariable`, also written as its name), `Complexity`, `Diversity` and the names of further numeric variables. NSGA-II then also scores the same program with the metric against each of them, e.g. `[V, R, Complexity]` with `targetVariable: V`; such a variable may even be an input. Evaluation, constant optimization, the reported best program and `Predict` always refer to `targetVariable`, and GA uses only the accuracy.
+
 Settings that are left out keep their default, unknown settings are errors. A single part can be read with e.g. `Parser.ParseFile<TaskConfiguration>(path)`.
 
 For `NSGAIILLM`, the connection to the LLM is part of the algorithm section (see [geo-torus-volume-nsgaiillm.yaml](src/Demo/sample-configs/geo-torus-volume-nsgaiillm.yaml)):
