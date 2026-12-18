@@ -20,7 +20,7 @@ namespace GPSR.Tests.Configuration {
           "selectedNonterminals": ["Addition", "*"], "selectedTerminals": ["Variable"]
         },
         "task": {
-          "targetVariable": "y", "inputVariables": ["a", "n"], "metric": "PearsonR2",
+          "targetVariable": "y", "inputVariables": ["a", "n"], "metric": "R2",
           "optimizationTargets": ["Accuracy", "Complexity"], "optimizationTargetWeights": { "Accuracy": 0.7, "Complexity": 0.3 },
           "variableLimits": { "a": [-1, 2.5] },
           "partitioning": { "training": { "count": 6 }, "test": { "start": 6 } }
@@ -44,7 +44,7 @@ namespace GPSR.Tests.Configuration {
       task:
         targetVariable: y   # not a boolean
         inputVariables: [a, n]
-        metric: PearsonR2
+        metric: R2
         optimizationTargets: [Accuracy, Complexity]
         optimizationTargetWeights: { Accuracy: 0.7, Complexity: 0.3 }
         variableLimits: { a: [-1, 2.5] }
@@ -153,7 +153,7 @@ namespace GPSR.Tests.Configuration {
       int updates = 0;
       config.Updated += (_, _) => updates++;
 
-      config.Update(Parser.Parse<GpsrConfiguration>(Json.Replace("PearsonR2", "RMSE").Replace("\"a\", \"n\"", "\"a\", \"b\"")));
+      config.Update(Parser.Parse<GpsrConfiguration>(Json.Replace("\"R2\"", "\"RMSE\"").Replace("\"a\", \"n\"", "\"a\", \"b\"")));
 
       Assert.Equal(1, updates);
       Assert.Equal(EvaluationMetric.RMSE, task.Score.Metric);

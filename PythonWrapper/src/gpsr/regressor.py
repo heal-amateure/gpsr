@@ -11,8 +11,9 @@ import numpy as np
 
 from . import _runtime
 
-METRICS = ("PearsonR", "PearsonR2", "NMSE", "RMSE", "MRE", "MAE", "LD")
-_MAXIMIZED_METRICS = {"PearsonR", "PearsonR2"}
+# Names of GPSR.Core.EvaluationMetric. R2 is the coefficient of determination (1 - SS_res / SS_tot).
+METRICS = ("PearsonR", "R2", "NMSE", "RMSE", "MRE", "MAE", "DL")
+_MAXIMIZED_METRICS = {"PearsonR", "R2"}
 
 DEFAULT_FUNCTIONS = (
     "Addition",
@@ -37,8 +38,9 @@ class Scores:
     mae: float
     mre: float
     pearson_r: float
-    pearson_r2: float
-    ld: float
+    pearson_r2: float  # squared Pearson correlation
+    r2: float  # coefficient of determination
+    dl: float  # description length
 
     def as_dict(self) -> dict[str, float]:
         return dict(self.__dict__)
@@ -134,7 +136,8 @@ class GPSRegressor:
         _runtime.load()
         from System.Collections.Generic import HashSet, List
         from System.Threading import CancellationTokenSource
-        from GPSR.Core import GA, NSGAII, EvaluationMetric, OptimizationDirection, OptimizationTarget, Task
+        from GPSR.Core import EvaluationMetric, OptimizationDirection, OptimizationTarget, Task
+        from GPSR.Core.Algorithms import GA, NSGAII
 
         X, y, feature_names = self._check_xy(X, y, feature_names)
         self.feature_names_ = feature_names
@@ -234,7 +237,8 @@ class GPSRegressor:
         import clr
         from System import Delegate, Func
         from System.Collections.Generic import List
-        from GPSR.Core import Algorithm, Function, Functions, RPN, Symbol, Terminal
+        from GPSR.Core import Function, Functions, RPN, Symbol, Terminal
+        from GPSR.Core.Algorithms import Algorithm
         from GPSR.Core.Configuration import GAAlgorithmConfiguration, NSGAIIAlgorithmConfiguration
         from GPSR.Core.Operators import Mutation
 
@@ -323,7 +327,8 @@ class GPSRegressor:
                 mre=alg.BestProgramMRE,
                 pearson_r=alg.BestProgramPearsonR,
                 pearson_r2=alg.BestProgramPearsonR2,
-                ld=alg.BestProgramLD,
+                r2=alg.BestProgramR2,
+                dl=alg.BestProgramDL,
             ),
             y_true=_to_numpy(alg.BestProgramTrueResults),
             y_pred=_to_numpy(alg.BestProgramEstimatedResults),

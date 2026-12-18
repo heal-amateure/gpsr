@@ -7,7 +7,8 @@ namespace GPSR.Core {
 
     public double Score { get; set; } = double.NaN;
     public double PearsonR { get; set; } = double.NaN;
-    public double PearsonR2 { get; set; } = double.NaN;
+    public double PearsonR2 { get; set; } = double.NaN; // squared Pearson correlation
+    public double R2 { get; set; } = double.NaN; // coefficient of determination, 1 - SS_res / SS_tot
     public double NMSE { get; set; } = double.NaN;
     public double RMSE { get; set; } = double.NaN;
     public double MAE { get; set; } = double.NaN;
@@ -56,6 +57,7 @@ namespace GPSR.Core {
       Score = rpn.Score;
       PearsonR = rpn.PearsonR;
       PearsonR2 = rpn.PearsonR2;
+      R2 = rpn.R2;
       NMSE = rpn.NMSE;
       RMSE = rpn.RMSE;
       MAE = rpn.MAE;
@@ -73,7 +75,7 @@ namespace GPSR.Core {
       TrueResults = new List<double>(new double[evaluationCapacity]);
     }
 
-    public RPN(IEnumerable<T> items, int capacity, int evaluationCapacity, List<double> estimatedResults, List<double> trueResults, double score, double pearsonR, double pearsonR2, double nmse, double rmse, double mae, double mre, double dl) : base(items) {
+    public RPN(IEnumerable<T> items, int capacity, int evaluationCapacity, List<double> estimatedResults, List<double> trueResults, double score, double pearsonR, double pearsonR2, double r2, double nmse, double rmse, double mae, double mre, double dl) : base(items) {
       this.Capacity = capacity;
       this.EvaluationCapacity = evaluationCapacity;
       EstimatedResults = new List<double>(estimatedResults);
@@ -81,6 +83,7 @@ namespace GPSR.Core {
       Score = score;
       PearsonR = pearsonR;
       PearsonR2 = pearsonR2;
+      R2 = r2;
       NMSE = nmse;
       RMSE = rmse;
       MAE = mae;
@@ -119,7 +122,7 @@ namespace GPSR.Core {
       var arr = new T[this.Count];
       for (int i = 0; i < this.Count; i++)
         arr[i] = (this[i] is Symbol s) ? (T)(object)s.Clone() : this[i];
-      var clone = new RPN<T>(arr, this.Capacity, this.EvaluationCapacity, this.EstimatedResults, this.TrueResults, Score, PearsonR, PearsonR2, NMSE, RMSE, MAE, MRE, DL);
+      var clone = new RPN<T>(arr, this.Capacity, this.EvaluationCapacity, this.EstimatedResults, this.TrueResults, Score, PearsonR, PearsonR2, R2, NMSE, RMSE, MAE, MRE, DL);
       clone.CompiledDelegate = CompiledDelegate;
       return clone;
     }

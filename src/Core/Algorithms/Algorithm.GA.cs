@@ -11,7 +11,19 @@ namespace GPSR.Core.Algorithms {
 
     // Scores of the current parent generation, e.g. for Selection.ProportionalSelection
     public double[] FitScores { get; private set; } = [];
+    // Selection weights of FitScores (Task.Score.GetScoreCummulative; NaN and negative weights count
+    // as 0) and their sum. A higher weight means a better program, whatever the metric's direction.
+    public double[] FitWeights { get; private set; } = [];
     public double FitScoreSum { get; private set; }
+
+    public static double[] ComputeWeights(Metrics.IMetric score, double[] fitScores) {
+      var weights = new double[fitScores.Length];
+      for (int i = 0; i < weights.Length; i++) {
+        double w = score.GetScoreCummulative(fitScores[i]);
+        weights[i] = double.IsFinite(w) && w > 0.0 ? w : 0.0;
+      }
+      return weights;
+    }
 
     public GA(GAAlgorithmConfiguration configuration) {
       ArgumentNullException.ThrowIfNull(configuration);
@@ -38,7 +50,8 @@ namespace GPSR.Core.Algorithms {
         if (ct.IsCancellationRequested) break;
 
         FitScores = fitScores;
-        FitScoreSum = score.GetScoreSum(fitScores);
+        FitWeights = ComputeWeights(score, fitScores);
+        FitScoreSum = FitWeights.Sum();
 
         // Rank the current population from best to worst.
         int[] rankedIndices = Enumerable.Range(0, n).ToArray();
@@ -131,6 +144,7 @@ namespace GPSR.Core.Algorithms {
             $"Score ({score.Name}): {bestSolution.Score:f4}, " +
             $"PR: {bestSolution.PearsonR:f4}, " +
             $"PR2: {bestSolution.PearsonR2:f4}, " +
+            $"R2: {bestSolution.R2:f4}, " +
             $"NMSE: {bestSolution.NMSE:f4}, " +
             $"LD: {bestSolution.DL:f2}, " +
             $"MeanSize: {population.Select(x => x.Count).Average():f2}, " +

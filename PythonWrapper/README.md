@@ -32,7 +32,7 @@ model = GPSRegressor(generations=30, population_size=300, random_state=42)
 result = model.fit(X_train, y_train, feature_names=["r", "R"], target_name="V")
 
 print(result.expression)        # best formula (infix)
-print(result.train.scores)      # NMSE, RMSE, MAE, MRE, Pearson R/R², LD
+print(result.train.scores)      # NMSE, RMSE, MAE, MRE, Pearson R/R², R² (coefficient of determination), DL
 
 y_hat = model.predict(X_new)   # best program on new data (no target needed, invalid rows -> NaN)
 
@@ -44,7 +44,7 @@ Note: `evaluate()` re-ranks the population on the given data, so afterwards `pre
 
 `Ctrl+C` during `fit()` stops the run early. The best result found so far is kept (`result.cancelled == True`).
 
-Main parameters (defaults follow `src/Demo/ProgrammaticDemo.cs`): `generations`, `population_size`, `symbol_count`, `nesting_depth`, `crossover_rate`, `mutation_rate`, `elites` (single-objective GA only), `metric` (`"NMSE"`, `"RMSE"`, `"MAE"`, `"MRE"`, `"PearsonR"`, `"PearsonR2"`, `"LD"`), `minimize_complexity` (`True`: multi-objective NSGA-II, `False`: single-objective GA), `functions` (names from `GPSR.Core.Functions`), `use_constants`, `mutators`, `parallel` (does not influence the result), `random_state`, `verbose`.
+Main parameters (defaults follow `src/Demo/ProgrammaticDemo.cs`): `generations`, `population_size`, `symbol_count`, `nesting_depth`, `crossover_rate`, `mutation_rate`, `elites` (single-objective GA only), `metric` (`"NMSE"`, `"RMSE"`, `"MAE"`, `"MRE"`, `"PearsonR"`, `"R2"` (coefficient of determination), `"DL"`), `minimize_complexity` (`True`: multi-objective NSGA-II, `False`: single-objective GA), `functions` (names from `GPSR.Core.Functions`), `use_constants`, `mutators`, `parallel` (does not influence the result), `random_state`, `verbose`.
 
 ## Version
 

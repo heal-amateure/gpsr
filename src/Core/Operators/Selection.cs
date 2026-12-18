@@ -15,14 +15,25 @@ namespace GPSR.Core.Operators {
       return pgp.Rng.Next(population.Length);      
     }
 
+    // Roulette-wheel selection on the selection weights (GA.FitWeights), not on the raw scores, so it
+    // works for minimized metrics (weight 1 / (1 + score)) as well as for maximized ones.
     public static int ProportionalSelection(GA pgp, RPN<Symbol>[] population, Task task) {
-      double rnd = pgp.Rng.NextDouble() * pgp.FitScoreSum;
+      return RouletteWheel(pgp.FitWeights, pgp.FitScoreSum, pgp.Rng);
+    }
+
+    // Index drawn with probability weights[i] / weightSum (weights >= 0, weightSum = their sum).
+    public static int RouletteWheel(double[] weights, double weightSum, FastRandom rng) {
+      if (!(weightSum > 0.0)) return rng.Next(weights.Length); // all weights 0: uniform
+      double rnd = rng.NextDouble() * weightSum;
       double cumulative = 0.0;
-      for (int i = 0; i < pgp.FitScores.Length; i++) {
-        cumulative += pgp.FitScores[i];
+      int last = 0;
+      for (int i = 0; i < weights.Length; i++) {
+        if (weights[i] <= 0.0) continue;
+        cumulative += weights[i];
+        last = i;
         if (rnd < cumulative) return i;
       }
-      return pgp.FitScores.Length - 1; // should not happen, but just in case of rounding errors
+      return last; // rounding errors: the last program with a positive weight
     }
     
     public static int TournamentSelection(GA pgp, RPN<Symbol>[] population, Task task) {     

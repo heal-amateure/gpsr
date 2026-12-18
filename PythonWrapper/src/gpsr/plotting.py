@@ -22,7 +22,7 @@ def plot_result(result: EvaluationResult, title: str = "", expression: str | Non
     s = result.scores
     ax_fit.text(
         0.98, 0.02,
-        f"NMSE {s.nmse:.4g}\nRMSE {s.rmse:.4g}\nR² {s.pearson_r2:.4f}",
+        f"NMSE {s.nmse:.4g}\nRMSE {s.rmse:.4g}\nR² {s.r2:.4f}",
         transform=ax_fit.transAxes, ha="right", va="bottom",
         bbox=dict(boxstyle="round", fc="white", alpha=0.8),
     )

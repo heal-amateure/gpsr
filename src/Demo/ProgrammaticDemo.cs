@@ -11,7 +11,7 @@ namespace GPSR.Demo {
     public static void Run() {
       const int dataSeed = -1;
       const int algorithmSeed = -1;
-      var dataRng = new FastRandom();
+      var dataRng = new FastRandom(dataSeed);
 
       // --- setup sample data set "geotorus"
       var targetVariable = GeoTorus_TargetVariable_Volume;
@@ -41,8 +41,8 @@ namespace GPSR.Demo {
       //                   NSGAIILLMAlgorithmConfiguration (see LlmVariation.cs) -> new NSGAIILLM(...)
       var alg = new NSGAII(new NSGAIIAlgorithmConfiguration {
         // gp hyperparameters
-        Generations = 1000,
-        PopulationSize = 100,
+        Generations = 50,
+        PopulationSize = 250,
         SymbolCount = 25,
         NestingDepth = 8,
         CrossoverRate = 0.9,
@@ -60,7 +60,6 @@ namespace GPSR.Demo {
           Functions.Cosine,
           Functions.Tangent,
           Functions.HyperbolicTangent,
-          Functions.Pi
         ],
         SelectedTerminals = [
           Terminal.Variable,

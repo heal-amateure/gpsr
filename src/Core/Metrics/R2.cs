@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace GPSR.Core.Metrics {
+  // Coefficient of determination R² = 1 - SS_res / SS_tot (see Statistics.R2). Not the squared Pearson
+  // correlation: R² is 1 only for an exact fit, and it is negative for models worse than the mean.
   public class R2 : IMetric {
     public string Name { get => "R2"; }
     public EvaluationMetric Metric { get => EvaluationMetric.R2; }
@@ -14,7 +16,7 @@ namespace GPSR.Core.Metrics {
     }
 
     public double GetMinValue() {
-      return 0.0;
+      return double.MinValue; // unbounded below
     }
 
     public double GetOptimum() {
@@ -22,25 +24,25 @@ namespace GPSR.Core.Metrics {
     }
 
     public double GetPessimal() {
-      return 0.0;
+      return double.MinValue;
     }
 
     public bool IsBetter(double score1, double score2) {
       return score1 > score2;
     }
 
+    // Proportional selection needs non-negative weights: models worse than the mean count as 0.
     public double GetScoreSum(double[] scores) {
-      return scores.Sum();
+      return scores.Sum(GetScoreCummulative);
     }
 
     public double GetScoreCummulative(double score) {
-      return score;
+      return Math.Max(0.0, score);
     }
 
     public static double ComputeScore(RPN<Symbol> p) {
-      double r = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
-      p.PearsonR2 = r * r;
-      return p.PearsonR2;
+      p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
+      return p.R2;
     }
 
     public double Compute(RPN<Symbol> p) {

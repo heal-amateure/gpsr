@@ -58,6 +58,7 @@ namespace GPSR.Core.Algorithms {
     // Statistics
     public double MaxPearsonR => population.Max(x => x.PearsonR);
     public double MaxPearsonR2 => population.Max(x => x.PearsonR2);
+    public double MaxR2 => population.Max(x => x.R2);
     public double MinMAE => population.Min(x => x.MAE);
     public double MinNMSE => population.Min(x => x.NMSE);
     public double MinLength => population.Min(x => x.Count);
@@ -66,6 +67,7 @@ namespace GPSR.Core.Algorithms {
     public string BestProgramRPN => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().ToString();
     public double BestProgramPearsonR => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().PearsonR;
     public double BestProgramPearsonR2 => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().PearsonR2;
+    public double BestProgramR2 => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().R2;
     public double BestProgramNMSE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().NMSE;
     public double BestProgramRMSE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().RMSE;
     public double BestProgramMAE => population.OrderBy(x => OrderByScore(x, Task.Metric)).First().MAE;
@@ -77,6 +79,8 @@ namespace GPSR.Core.Algorithms {
     public double MedianPearsonR => population.Select(x => x.PearsonR).Median();
     public double MeanPearsonR2 => population.Average(x => x.PearsonR2);
     public double MedianPearsonR2 => population.Select(x => x.PearsonR2).Median();
+    public double MeanR2 => population.Average(x => x.R2);
+    public double MedianR2 => population.Select(x => x.R2).Median();
     public double MeanLength => population.Average(x => x.Count);
     public double MedianLength => population.Select(x => x.Count).Median();
     public double MeanLD => population.Average(x => x.DL);
@@ -195,6 +199,7 @@ namespace GPSR.Core.Algorithms {
         var p = population[i];
         p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
         p.PearsonR2 = p.PearsonR * p.PearsonR;
+        p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
         p.RMSE = Statistics.RMSE(p.TrueResults, p.EstimatedResults);
         p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
         p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
@@ -216,6 +221,7 @@ namespace GPSR.Core.Algorithms {
 
         p.PearsonR = Statistics.PearsonR(p.TrueResults, p.EstimatedResults);
         p.PearsonR2 = p.PearsonR * p.PearsonR;
+        p.R2 = Statistics.R2(p.TrueResults, p.EstimatedResults);
         p.RMSE = Statistics.RMSE(p.TrueResults, p.EstimatedResults);
         p.NMSE = Statistics.NMSE(p.TrueResults, p.EstimatedResults);
         p.MRE = Statistics.MRE(p.TrueResults, p.EstimatedResults);
@@ -239,7 +245,7 @@ namespace GPSR.Core.Algorithms {
     protected static double OrderByScore(RPN<Symbol> p, EvaluationMetric m = EvaluationMetric.NMSE) {
       return m switch {
         EvaluationMetric.PearsonR => 1.0 - Math.Abs(p.PearsonR),
-        EvaluationMetric.R2 => 1.0 - p.PearsonR2,
+        EvaluationMetric.R2 => 1.0 - p.R2,
         EvaluationMetric.NMSE => p.NMSE,
         EvaluationMetric.RMSE => p.RMSE,
         EvaluationMetric.MRE => p.MRE,
@@ -252,7 +258,7 @@ namespace GPSR.Core.Algorithms {
     protected double[] GetScores(EvaluationMetric metric) {
       return metric switch {
         EvaluationMetric.PearsonR => population.Select(x => x.PearsonR).ToArray(),
-        EvaluationMetric.R2 => population.Select(x => x.PearsonR2).ToArray(),
+        EvaluationMetric.R2 => population.Select(x => x.R2).ToArray(),
         EvaluationMetric.NMSE => population.Select(x => x.NMSE).ToArray(),
         EvaluationMetric.RMSE => population.Select(x => x.RMSE).ToArray(),
         EvaluationMetric.MAE => population.Select(x => x.MAE).ToArray(),

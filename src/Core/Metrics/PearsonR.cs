@@ -29,12 +29,13 @@ namespace GPSR.Core.Metrics {
       return score1 > score2;
     }
 
+    // Proportional selection needs non-negative weights: negative correlations count as 0.
     public double GetScoreSum(double[] scores) {
-      return scores.Sum();
+      return scores.Sum(GetScoreCummulative);
     }
 
     public double GetScoreCummulative(double score) {
-      return score;
+      return Math.Max(0.0, score);
     }
 
     public static double ComputeScore(RPN<Symbol> p) {

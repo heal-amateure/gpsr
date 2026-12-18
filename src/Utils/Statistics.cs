@@ -231,6 +231,33 @@ namespace GPSR.Utils {
       return Math.Clamp(sumCo / den, -1.0, 1.0);
     }
 
+    // Coefficient of determination R² = 1 - SS_res / SS_tot, with SS_res = Σ(actual - predicted)² and
+    // SS_tot = Σ(actual - mean(actual))². Unlike Pearson r², it is not symmetric and penalises bias and
+    // wrong scaling: 1 is a perfect fit, 0 is as good as predicting the mean, and it is negative for
+    // models worse than the mean. NaN if actual is constant or the lists are empty or of unequal length.
+    public static double R2(List<double> actual, List<double> predicted) {
+      int n = actual.Count;
+      if (n == 0 || predicted.Count != n) return double.NaN;
+
+      ReadOnlySpan<double> a = CollectionsMarshal.AsSpan(actual);
+      ReadOnlySpan<double> p = CollectionsMarshal.AsSpan(predicted);
+
+      double mean = 0.0;
+      for (int i = 0; i < n; i++) mean += a[i];
+      mean /= n;
+
+      double ssRes = 0.0, ssTot = 0.0;
+      for (int i = 0; i < n; i++) {
+        double error = a[i] - p[i];
+        double deviation = a[i] - mean;
+        ssRes += error * error;
+        ssTot += deviation * deviation;
+      }
+
+      if (ssTot <= 0.0 || !double.IsFinite(ssRes)) return double.NaN;
+      return 1.0 - ssRes / ssTot;
+    }
+
     public static double NMSE_Deprecated(List<double> actual, List<double> predicted) {
       int n = actual.Count;
       if (predicted.Count != n || n == 0) return double.NaN;

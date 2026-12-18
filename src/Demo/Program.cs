@@ -66,7 +66,6 @@ namespace GPSR.Demo {
       Console.WriteLine("Test Results (DL):");
       Console.WriteLine();      
       Console.WriteLine($"Best Program INF:   {alg.BestProgram}");
-      Console.WriteLine();
       PrintScores(alg);
     }
 
@@ -76,7 +75,8 @@ namespace GPSR.Demo {
       Console.WriteLine($"Best MAE:           {alg.BestProgramMAE}");
       Console.WriteLine($"Best MRE:           {alg.BestProgramMRE}");
       Console.WriteLine($"Best Pearson R:     {alg.BestProgramPearsonR}");
-      Console.WriteLine($"Best R2:            {alg.BestProgramPearsonR2}");
+      Console.WriteLine($"Best Pearson R2:    {alg.BestProgramPearsonR2}");
+      Console.WriteLine($"Best R2:            {alg.BestProgramR2}");
       Console.WriteLine($"Best DL:            {alg.BestProgramDL}");
       Console.WriteLine();
     }
