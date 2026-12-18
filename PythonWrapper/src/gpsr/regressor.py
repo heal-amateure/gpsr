@@ -165,7 +165,6 @@ class GPSRegressor:
             direction,
             None,
         )
-        task.VariableLimitsDict = dataset.GetDoubleSetLimits()
 
         seed = (
             int(np.random.default_rng().integers(0, 2**31 - 1))

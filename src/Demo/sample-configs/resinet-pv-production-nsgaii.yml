@@ -22,7 +22,8 @@ task:
   optimizationTargets: [Accuracy, Complexity, Diversity]
   optimizationTargetWeights: { Accuracy: 0.6, Complexity: 0.3, Diversity: 0.1 }
   metric: NMSE
-  variableLimits:            # value range of random constants; default: limits of the training data
+  variableLimits:            # value range of random constants; variables not listed here (e.g. the
+                             # target pvProduction) get the [min, max] of the training data
     globalRadiation: [0, 1000]
     age: [0, 10]
     hoursAfterSunrise: [0, 24]

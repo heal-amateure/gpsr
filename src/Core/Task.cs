@@ -43,12 +43,16 @@ namespace GPSR.Core {
     public IReadOnlySet<string> OptimizationTargets { get; private set; }
     public IReadOnlyDictionary<string, double> OptimizationTargetWeights { get; private set; } // [0-1] weights for each optimization target
 
-    // Configured limits or, if there are none, the limits of the training data (available after Algorithm.Fit)
+    // Value ranges used to draw constants. Per variable, the configured limits win; every input and
+    // the target variable without configured limits gets the [min, max] of its finite values in the
+    // training data. Before Algorithm.Fit (no training data yet) only the configured limits are known.
+    // Order: input variables, target variable, then any other configured variable.
     public Dictionary<string, Tuple<double, double>> VariableLimitsDict {
-      get => Configuration.VariableLimits.Count > 0 || dataLimits == null ? Configuration.VariableLimits : dataLimits;
-      set => Configuration.VariableLimits = value;
+      get => variableLimits ?? Configuration.VariableLimits;
+      set { Configuration.VariableLimits = value ?? []; Refresh(); }
     }
-    private Dictionary<string, Tuple<double, double>> dataLimits;
+    private Dictionary<string, Tuple<double, double>>? dataLimits;     // of the training data
+    private Dictionary<string, Tuple<double, double>>? variableLimits; // configured + dataLimits
 
     // Derived
     public Dictionary<string, int> VariableIndices { get; private set; }
@@ -94,8 +98,37 @@ namespace GPSR.Core {
 
     // Called by Algorithm.Fit.
     internal void Prepare(DataSet trainingData) {
+      dataLimits = ComputeDataLimits(trainingData);
       Refresh(); // settings may have been changed directly on Configuration
-      dataLimits = trainingData.GetDoubleSetLimits();
+    }
+
+    private IEnumerable<string> ModelVariables => InputVariables.Append(TargetVariable);
+
+    private Dictionary<string, Tuple<double, double>> ComputeDataLimits(DataSet data) {
+      var limits = new Dictionary<string, Tuple<double, double>>();
+      foreach (var name in ModelVariables) {
+        if (data.Series.GetValueOrDefault(name) is not Series<double> series) continue;
+        double min = double.PositiveInfinity, max = double.NegativeInfinity;
+        foreach (var v in series.Values) {
+          if (!double.IsFinite(v)) continue;
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        if (min <= max) limits[name] = Tuple.Create(min, max);
+      }
+      return limits;
+    }
+
+    private Dictionary<string, Tuple<double, double>>? MergeLimits() {
+      if (dataLimits == null) return null;
+      var configured = Configuration.VariableLimits;
+      var limits = new Dictionary<string, Tuple<double, double>>();
+      foreach (var name in ModelVariables.Concat(configured.Keys)) {
+        if (limits.ContainsKey(name)) continue;
+        if (configured.TryGetValue(name, out var c)) limits[name] = c;
+        else if (dataLimits.TryGetValue(name, out var d)) limits[name] = d;
+      }
+      return limits;
     }
 
     private void Refresh() {
@@ -119,6 +152,8 @@ namespace GPSR.Core {
         EvaluationMetric.DL => new DL(),
         _ => throw new NotImplementedException($"Metric {Metric} not implemented yet.")
       };
+
+      variableLimits = MergeLimits();
     }
   }
 }

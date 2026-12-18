@@ -14,7 +14,8 @@ namespace GPSR.Core.Configuration {
     public EvaluationMetric Metric { get; set; } = EvaluationMetric.NMSE;
     public OptimizationDirection? OptimizationDirection { get; set; }          // null = natural direction of Metric
 
-    // Value range per variable, used to draw constants; empty = taken from the training data.
+    // Value range per variable, used to draw constants. Inputs and target without an entry get the
+    // [min, max] of their training data (see Task.VariableLimitsDict).
     public Dictionary<string, Tuple<double, double>> VariableLimits { get; set; } = [];
 
     public PartitioningConfiguration Partitioning { get; set; } = new();

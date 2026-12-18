@@ -31,8 +31,8 @@ namespace GPSR.Demo {
         InputVariables = inputVariables,
         OptimizationTargets = [OptimizationTarget.Accuracy, OptimizationTarget.Complexity],
         Metric = EvaluationMetric.NMSE,
-        OptimizationDirection = OptimizationDirection.Minimize,
-        VariableLimits = sds.GetDoubleSetLimits()
+        OptimizationDirection = OptimizationDirection.Minimize
+        // VariableLimits: not set, taken from the training data
       });
 
 
