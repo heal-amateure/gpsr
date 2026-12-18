@@ -51,6 +51,22 @@ dataSource:
 
 Settings that are left out keep their default, unknown settings are errors. A single part can be read with e.g. `Parser.ParseFile<TaskConfiguration>(path)`.
 
+For `NSGAIILLM`, the connection to the LLM is part of the algorithm section (see [geo-torus-volume-nsgaiillm.yaml](src/Demo/sample-configs/geo-torus-volume-nsgaiillm.yaml)):
+
+```yaml
+algorithm:
+  type: NSGAIILLM
+  llm:
+    provider: openrouter                 # openrouter | groq | gemini | openai | custom
+    model: openrouter/free               # required for all providers except openrouter
+    endpoint: https://openrouter.ai/api/v1   # default: the provider's; required for custom
+    apiKeyVariable: OPENROUTER_API_KEY   # environment variable with the key (default: the provider's)
+    # apiKey: ...                        # or the key itself; keep such files out of version control
+    timeoutSeconds: 120
+```
+
+`LlmSettings.FromConfiguration(config.Llm)` (GPSR.Llm) turns it into endpoint, model and key. Plain HTTP endpoints are only accepted for localhost. Without an `llm` section the demo falls back to the environment variables `LLM_PROVIDER`, `LLM_MODEL` and `<PROVIDER>_API_KEY`.
+
 ## Demo
 
 ```sh

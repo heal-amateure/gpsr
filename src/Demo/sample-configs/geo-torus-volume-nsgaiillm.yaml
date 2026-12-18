@@ -1,0 +1,53 @@
+# Volume of a torus, V = 2 * pi^2 * R * r^2, with LLM-based population variation (NSGAIILLM).
+# Needs an API key: by default the environment variable OPENROUTER_API_KEY (see algorithm.llm).
+# Prompt settings (batch size, request budget, domain knowledge) are set in LlmVariation.cs.
+
+algorithm:
+  type: NSGAIILLM
+
+  # connection to an OpenAI-compatible chat endpoint
+  llm:
+    provider: openrouter                 # openrouter | groq | gemini | openai | custom
+    model: openrouter/free               # required for all providers except openrouter
+    # endpoint: https://openrouter.ai/api/v1   # default: the provider's; required for custom
+    apiKeyVariable: OPENROUTER_API_KEY   # environment variable with the key (default: the provider's)
+    # apiKey: ...                        # alternatively the key itself; keep such files out of git
+    timeoutSeconds: 120
+
+  # population variation
+  variationInjectionRate: 0.05           # fraction of offspring taken from the LLM proposals
+  populationVariationInterval: 5         # ask the LLM every 5 generations
+  waitForPopulationVariation: false      # true = reproducible with a deterministic LLM, but slower
+
+  # gp hyperparameters
+  generations: 200
+  populationSize: 100
+  symbolCount: 25
+  nestingDepth: 8
+  crossoverRate: 0.9
+  mutationRate: 0.25
+
+  selectedNonterminals: [Addition, Subtraction, Multiplication, AnalyticQuotient, Sine, Cosine]
+  selectedTerminals: [Variable, Constant]
+
+  breed: BreedConstrained
+  mutators: [MutateReplaceSubtree, MutateTerminateSubtree]
+  optimizer: OptimizeCoefficientsAndConstants
+
+  logStatistics: true
+  seed: 1
+
+task:
+  targetVariable: V
+  inputVariables: [r, R]
+  optimizationTargets: [Accuracy, Complexity]
+  metric: NMSE
+  partitioning:
+    shuffle: true
+    training: { start: 0, count: 1000 }
+    test: { start: 2000, count: 1000 }
+
+dataSource:
+  type: DataSet
+  name: geo-torus-large
+  filePath: ../sample-data/geo-torus-large.csv

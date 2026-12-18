@@ -8,8 +8,13 @@ namespace GPSR.Core.Configuration {
   public class NSGAIILLMAlgorithmConfiguration : NSGAIIAlgorithmConfiguration {
     public override AlgorithmType Type => AlgorithmType.NSGAIILLM;
 
-    // Part (a), required. Needs a client and credentials, so it cannot come from a file: the
-    // application has to set it after loading the configuration.
+    // Connection to the LLM, read from the file (algorithm.llm). It is not used by the algorithm
+    // itself: the application builds the PopulationVariator from it, e.g. with
+    // GPSR.Llm.LlmSettings.FromConfiguration. null = the application decides (e.g. environment variables).
+    public LlmClientConfiguration? Llm { get; set; }
+
+    // Part (a), required. A delegate, so it cannot come from a file: the application has to set it
+    // after loading the configuration (see Llm).
     [JsonIgnore]
     public Func<Algorithm, PopulationSnapshot, CancellationToken, System.Threading.Tasks.Task<IReadOnlyList<VariationCandidate>>>? PopulationVariator { get; set; }
     // Part (b), null = no injection.
@@ -25,6 +30,7 @@ namespace GPSR.Core.Configuration {
       base.Validate();
       Require(VariationInjectionRate is >= 0 and <= 1, "algorithm.variationInjectionRate must be in [0, 1].");
       Require(PopulationVariationInterval > 0, "algorithm.populationVariationInterval must be positive.");
+      foreach (var error in Llm?.GetErrors("algorithm.llm") ?? []) Require(false, error);
     }
   }
 }

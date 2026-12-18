@@ -5,14 +5,16 @@ namespace GPSR.Demo {
   // Optional: LLM-based population variation for NSGAIILLM.
   //   part (a): LlmPopulationVariator.VariateAsync runs in the background after a generation
   //   part (b): Variation.InjectFromPool (default) injects ~5% of the offspring from its result
-  // The client is configured via LLM_PROVIDER / LLM_MODEL / <PROVIDER>_API_KEY.
+  // The client comes from algorithm.llm of the configuration file (configuration.Llm) or, if there
+  // is none, from the environment variables LLM_PROVIDER / LLM_MODEL / <PROVIDER>_API_KEY.
   public static class LlmVariation {
 
     // The returned object owns the client and must be kept until the run is finished.
     public static IDisposable Attach(NSGAIILLMAlgorithmConfiguration configuration) {
-      var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
-      var llm = ChatClientFactory.Create(LlmSettings.FromEnvironment(), http);
-      configuration.PopulationVariator = new LlmPopulationVariator(llm, new LlmVariatorOptions {
+      var settings = configuration.Llm != null ? LlmSettings.FromConfiguration(configuration.Llm) : LlmSettings.FromEnvironment();
+      Console.WriteLine($"LLM:                {settings}"); // without the key
+      var connection = ChatClientFactory.Connect(settings);
+      configuration.PopulationVariator = new LlmPopulationVariator(connection.Client, new LlmVariatorOptions {
         BatchSize = 50,
         MaxRequests = 40, // cost guard for the whole run
         DomainKnowledge = "V is the volume of a torus with tube radius r and ring radius R.",
@@ -20,11 +22,7 @@ namespace GPSR.Demo {
         AvoidOverrepresented = true,
         Log = Console.WriteLine
       }).VariateAsync;
-      return new Client(llm, http);
-    }
-
-    private sealed class Client(IDisposable llm, IDisposable http) : IDisposable {
-      public void Dispose() { llm.Dispose(); http.Dispose(); }
+      return connection;
     }
   }
 }

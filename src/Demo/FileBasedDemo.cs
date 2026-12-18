@@ -15,7 +15,7 @@ namespace GPSR.Demo {
       DataSet ds = ProtoDataReader.ReadDataset((DataSetConfiguration)config.DataSource, modelingTask.VariableIndices.Keys);
       var (trainingSet, testSet) = modelingTask.Partition(ds);
 
-      // The LLM client needs credentials and is therefore not part of the file.
+      // NSGAIILLM: connect to the LLM given in algorithm.llm (or by environment variables).
       using var llm = config.Algorithm is NSGAIILLMAlgorithmConfiguration c ? LlmVariation.Attach(c) : null;
 
       Program.RunAndReport(Algorithm.Create(config.Algorithm), modelingTask, trainingSet, testSet);
