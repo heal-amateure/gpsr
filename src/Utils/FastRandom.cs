@@ -50,9 +50,20 @@ namespace GPSR.Utils {
     /// Initialises a new instance using time dependent seed.
     /// </summary>
     public FastRandom() {
-      // Initialise using the system tick count.
-      Reinitialise((int)Environment.TickCount);
+      // A random seed (not the tick count: instances created in the same millisecond would be equal).
+      Reinitialise(System.Random.Shared.Next());
     }
+
+    /// <summary>
+    /// Seed convention of GPSR: seed >= 0 is used as is (reproducible), seed &lt; 0 is replaced by a
+    /// new random seed on every call.
+    /// </summary>
+    public static int ResolveSeed(int seed) => seed >= 0 ? seed : System.Random.Shared.Next();
+
+    /// <summary>
+    /// Reproducible stream for seed >= 0, random stream for seed &lt; 0 (see ResolveSeed).
+    /// </summary>
+    public static FastRandom FromSeed(int seed) => new FastRandom(ResolveSeed(seed));
 
     /// <summary>
     /// Initialises a new instance using an int value as seed.

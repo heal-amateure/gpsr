@@ -14,6 +14,8 @@ namespace GPSR.Demo {
       var modelingTask = new Core.Task(config.Task);
       DataSet ds = ProtoDataReader.ReadDataset((DataSetConfiguration)config.DataSource, modelingTask.VariableIndices.Keys);
       var (trainingSet, testSet) = modelingTask.Partition(ds);
+      if (modelingTask.EffectiveShuffleSeed is int shuffleSeed)
+        Console.WriteLine($"Shuffle seed:       {shuffleSeed}{(config.Task.Partitioning.ShuffleSeed < 0 ? " (random)" : "")}");
 
       // NSGAIILLM: connect to the LLM given in algorithm.llm (or by environment variables).
       using var llm = config.Algorithm is NSGAIILLMAlgorithmConfiguration c ? LlmVariation.Attach(c) : null;

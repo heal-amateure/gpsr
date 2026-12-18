@@ -188,17 +188,11 @@ namespace GPSR.Core.Algorithms {
           Console.WriteLine(
             $"Gen: {g + 1:d4}, " +
             $"Front0 size: {front0.Count()}/{n}, " +
-            $"Best Score ({Task.Score.Name}): {best.Score:f4}, " +
-            $"NMSE: {best.NMSE:f4}, " +
+            $"Best Score ({Task.Score.Name}): {best.Score:f4}, " +            
             $"MeanSize: {population.Select(x => x.Count).Average():f2}, " +
             $"MedSize: {population.Select(x => x.Count).Median():f2}" +
             logSuffix);
         }
-      }
-
-      if (Configuration.LogStatistics) {
-        Console.WriteLine();
-        Console.WriteLine($"Crossover Failed: {crossoverFailed}");
       }
       OnRunCompleted();
     }

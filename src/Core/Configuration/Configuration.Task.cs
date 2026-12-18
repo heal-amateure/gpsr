@@ -42,7 +42,7 @@ namespace GPSR.Core.Configuration {
   // Static row ranges of a finite DataSet (applied by Task.Partition).
   public class PartitioningConfiguration {
     public bool Shuffle { get; set; } = false;   // shuffle the rows before the ranges are applied
-    public int ShuffleSeed { get; set; } = 42;
+    public int ShuffleSeed { get; set; } = 42;   // >= 0: reproducible split, < 0: random split
     public DataPartition Training { get; set; } = new();
     public DataPartition? Test { get; set; }
   }

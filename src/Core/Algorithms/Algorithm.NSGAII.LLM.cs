@@ -11,8 +11,10 @@ namespace GPSR.Core.Algorithms {
   //       returns a pool candidate to use instead of crossover/mutation, or null.
   //
   // Without a published pool, the RNG streams and therefore the results are identical to NSGAII.
-  // With one, a run is reproducible if WaitForPopulationVariation is set (otherwise the generation
-  // in which a pool is published depends on timing) and the variator itself is deterministic.
+  // With one, a run with Seed >= 0 is reproducible if the variator itself is deterministic: the main
+  // loop then always waits for a round (WaitsForPopulationVariation), so the generation in which a
+  // pool is published does not depend on timing. LlmPopulationVariator passes a seed to the LLM,
+  // but whether the answers repeat depends on the provider.
   // See Operators/Variation.cs for the pool, the feedback and the default injector.
   public class NSGAIILLM : NSGAII {
 
@@ -58,7 +60,7 @@ namespace GPSR.Core.Algorithms {
     protected override void OnGenerationStarting(int generation) {
       CurrentGeneration = generation;
 
-      if (pendingVariation != null && (pendingVariation.IsCompleted || Configuration.WaitForPopulationVariation)) {
+      if (pendingVariation != null && (pendingVariation.IsCompleted || Configuration.WaitsForPopulationVariation)) {
         pool = PublishPopulationVariation(pendingVariation, generation);
         pendingVariation = null;
       }
@@ -137,7 +139,7 @@ namespace GPSR.Core.Algorithms {
     // Failures of the variator (network, quota, ...) never stop the GP run.
     private VariationPool PublishPopulationVariation(System.Threading.Tasks.Task<IReadOnlyList<VariationCandidate>> pending, int generation) {
       try {
-        var candidates = pending.GetAwaiter().GetResult(); // blocks only if WaitForPopulationVariation
+        var candidates = pending.GetAwaiter().GetResult(); // blocks only if WaitsForPopulationVariation
         bool minimize = Task.OptimizationDirection == OptimizationDirection.Minimize;
 
         // Variants of better parents (lower rank, better score) are handed out first.

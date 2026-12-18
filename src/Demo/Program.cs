@@ -43,6 +43,7 @@ namespace GPSR.Demo {
       Console.WriteLine();
       Console.WriteLine("Training Results:");
       Console.WriteLine();
+      Console.WriteLine($"Seed:               {alg.EffectiveSeed}{(alg.Configuration.Seed < 0 ? " (random)" : "")}");
       Console.WriteLine($"Evaluations:        {alg.EvaluationCount}");
       Console.WriteLine($"Runtime:            {(sw.ElapsedMilliseconds / 1000.0):f8} seconds");
       Console.WriteLine($"Time / Evaluation:  {(sw.ElapsedMilliseconds / 1000.0 / alg.EvaluationCount):f8} seconds");

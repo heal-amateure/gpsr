@@ -57,8 +57,9 @@ namespace GPSR.Core.Configuration {
     // Algorithm control settings
     public bool LogStatistics { get; set; } = false;
     // All algorithms run in parallel and derive one random stream per (generation, individual) from
-    // Seed: the same seed yields the same result for every degree of parallelism.
-    public int Seed { get; set; } = 42; // -1 = random seed, >= 0 = fixed seed (deterministic)
+    // Seed >= 0: deterministic, the same seed yields the same result for every degree of parallelism.
+    // Seed < 0: a new random seed for every run (see Algorithm.EffectiveSeed).
+    public int Seed { get; set; } = 42;
     public int MaxDegreeOfParallelism { get; set; } = -1; // -1 = all cores, 1 = sequential
     public int OptimizationIterations { get; set; } = 10;
     public bool PerformSimplification { get; set; } = false;

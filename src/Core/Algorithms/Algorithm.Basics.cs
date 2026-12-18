@@ -53,6 +53,9 @@ namespace GPSR.Core.Algorithms {
     public DataSet DataSet { get; private set; }
     public DataRecord DataRecord { get; private set; }
     public int EvaluationCount { get; protected set; }
+    // Seed of the current or last run: Configuration.Seed, or the random seed drawn for Seed < 0.
+    // Setting Configuration.Seed to it repeats the run.
+    public int EffectiveSeed { get; private set; }
 
 
     // Statistics
@@ -88,7 +91,7 @@ namespace GPSR.Core.Algorithms {
 
 
     protected Algorithm() {
-      rng = new ThreadLocal<FastRandom>(() => new FastRandom(Configuration.Seed)); // replaced by SeedRng
+      rng = new ThreadLocal<FastRandom>(() => new FastRandom(EffectiveSeed)); // replaced by SeedRng
     }
 
     // Creates the algorithm that belongs to the (file-based) configuration.
@@ -103,6 +106,9 @@ namespace GPSR.Core.Algorithms {
     #region Fit and Run
 
     public async System.Threading.Tasks.Task Fit(Task task, DataSet trainingData, CancellationToken ct) {
+      // Configuration.Seed >= 0: reproducible run; < 0: a new random seed for every run.
+      EffectiveSeed = FastRandom.ResolveSeed(Configuration.Seed);
+
       // setup alg-internal data representation
       Task = task;
       DataSet = trainingData;
@@ -155,7 +161,7 @@ namespace GPSR.Core.Algorithms {
     // Starts the random stream of one individual on the current thread. Retries for the same
     // individual must not call it again, they have to continue the stream.
     protected void SeedRng(int generation, int populationIndex) =>
-      rng.Value = new FastRandom(DeriveDeterministicSeed(Configuration.Seed, generation, populationIndex));
+      rng.Value = new FastRandom(DeriveDeterministicSeed(EffectiveSeed, generation, populationIndex));
 
     // Crossover and mutation, each applied with its configured rate. Never modifies the parents.
     protected RPN<Symbol> Recombine(RPN<Symbol> parent1, RPN<Symbol> parent2, ref int crossoverFailures) {

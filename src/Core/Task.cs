@@ -80,13 +80,19 @@ namespace GPSR.Core {
 
 
     // Splits a static data set into the configured training and test rows; Test is null if no test
-    // partition is configured. The same configuration always yields the same split.
+    // partition is configured. With ShuffleSeed >= 0 (or without shuffling) the same configuration
+    // always yields the same split; with ShuffleSeed < 0 every call shuffles differently.
     public (DataSet Training, DataSet? Test) Partition(DataSet dataSet) {
       var partitioning = Configuration.Partitioning;
-      var source = partitioning.Shuffle ? dataSet.Shuffle(new FastRandom(partitioning.ShuffleSeed)) : dataSet;
+      EffectiveShuffleSeed = partitioning.Shuffle ? FastRandom.ResolveSeed(partitioning.ShuffleSeed) : null;
+      var source = EffectiveShuffleSeed is int seed ? dataSet.Shuffle(new FastRandom(seed)) : dataSet;
       return (Extract(source, partitioning.Training, "training"),
               partitioning.Test == null ? null : Extract(source, partitioning.Test, "test"));
     }
+
+    // Seed of the last shuffle by Partition (ShuffleSeed, or the random seed drawn for ShuffleSeed < 0);
+    // null if Partition did not shuffle.
+    public int? EffectiveShuffleSeed { get; private set; }
 
     private static DataSet Extract(DataSet source, DataPartition partition, string name) {
       int rows = source.RowCount;

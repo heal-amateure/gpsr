@@ -12,8 +12,9 @@
 | `NSGAIILLM` | `NSGAIILLMAlgorithmConfiguration` | NSGA-II with population-level variation by an LLM |
 | `GA` | `GAAlgorithmConfiguration` | single-objective |
 
-All of them derive from `Algorithm` and run in parallel. The result depends on `Seed` only, not on `MaxDegreeOfParallelism`.
-For `NSGAIILLM` this additionally requires `WaitForPopulationVariation = true` and an LLM that answers deterministically.
+All of them derive from `Algorithm` and run in parallel. With `Seed >= 0` the result depends on the seed only, not on `MaxDegreeOfParallelism`; with `Seed < 0` every run draws a new random seed, which `Algorithm.EffectiveSeed` reports so that the run can be repeated.
+For `NSGAIILLM` with `Seed >= 0` the main loop always waits for the LLM, so the result does not depend on how fast it answers. The answers themselves must also repeat: a seed is sent with every request, but whether the provider honours it is up to the provider.
+The same rule applies to shuffling the data (`task.partitioning.shuffleSeed`, reported as `Task.EffectiveShuffleSeed`).
 
 ## Configuration
 

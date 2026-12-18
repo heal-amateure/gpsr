@@ -35,7 +35,7 @@ algorithm:
 
   # algorithm options
   logStatistics: true
-  seed: -1
+  seed: -1                                      # >= 0: reproducible, < 0: random (printed after the run)
   maxDegreeOfParallelism: -1                    # -1 = all cores; does not influence the result
   performSimplification: false
   optimizationIterations: 10

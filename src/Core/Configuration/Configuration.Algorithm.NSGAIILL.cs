@@ -24,7 +24,12 @@ namespace GPSR.Core.Configuration {
     public double VariationInjectionRate { get; set; } = 0.05;     // fraction of offspring slots filled from the pool
     public int VariationMaxAge { get; set; } = -1;                 // max generations between snapshot and injection (-1 = unlimited)
     public int PopulationVariationInterval { get; set; } = 1;      // start a new round every k generations (if none is running)
-    public bool WaitForPopulationVariation { get; set; } = false;  // block the main loop until a round completes (reproducible, slow)
+    public bool WaitForPopulationVariation { get; set; } = false;  // block the main loop until a round completes (slower)
+
+    // With Seed >= 0 the main loop always waits, so that the run does not depend on how fast the LLM
+    // answers; WaitForPopulationVariation = false only takes effect with a random seed (Seed < 0).
+    [JsonIgnore]
+    public bool WaitsForPopulationVariation => WaitForPopulationVariation || Seed >= 0;
 
     public override void Validate() {
       base.Validate();

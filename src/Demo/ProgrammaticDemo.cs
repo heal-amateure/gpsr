@@ -9,9 +9,12 @@ namespace GPSR.Demo {
   // Variant a: everything is configured in code.
   public static class ProgrammaticDemo {
     public static void Run() {
+      // >= 0: reproducible, < 0: random (a new seed for every run)
       const int dataSeed = -1;
       const int algorithmSeed = -1;
-      var dataRng = new FastRandom(dataSeed);
+      int effectiveDataSeed = FastRandom.ResolveSeed(dataSeed);
+      var dataRng = new FastRandom(effectiveDataSeed);
+      
 
       // --- setup sample data set "geotorus"
       var targetVariable = GeoTorus_TargetVariable_Volume;

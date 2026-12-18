@@ -16,6 +16,10 @@ namespace GPSR.Llm {
     public int ContextSize { get; set; } = 20;             // best individuals shown as context in every request
     public int MaxOutputTokens { get; set; } = 8192;
     public float? Temperature { get; set; }
+    // With Seed >= 0 of the algorithm, send a seed derived from it, the generation and the batch with
+    // every request. Providers that support it (OpenAI-compatible "seed") then try to answer the same
+    // way again, ideally together with Temperature = 0; this is best effort, not a guarantee.
+    public bool SendSeed { get; set; } = true;
     public bool DeduplicateTargets { get; set; } = true;   // identical programs are mutated only once
 
     // --- prior knowledge ---
@@ -49,6 +53,11 @@ namespace GPSR.Llm {
   public sealed class LlmPopulationVariator {
     private readonly IChatClient llm;
     private int requestsSent;
+    private readonly object budgetLock = new();
+
+    // Stable per (run seed, generation, batch); the same inputs always give the same request seed.
+    private static long RequestSeed(long seed, int generation, int batch) =>
+      unchecked((seed * 1_000_003L + generation) * 1_000_003L + batch) & long.MaxValue;
 
     public LlmVariatorOptions Options { get; }
     public LlmVariationReport? LastReport { get; private set; }
@@ -83,19 +92,30 @@ namespace GPSR.Llm {
       using var gate = new SemaphoreSlim(Math.Max(1, Options.MaxConcurrentRequests));
       var counters = new Counters();
 
-      var tasks = batches.Select(async batch => {
+      // Reserve the request budget up front and in batch order, so which batches are sent does not
+      // depend on which request happens to start first.
+      int allowed;
+      lock (budgetLock) {
+        allowed = Math.Clamp(Options.MaxRequests - requestsSent, 0, batches.Count);
+        requestsSent += allowed;
+      }
+      long? baseSeed = Options.SendSeed && alg.Configuration.Seed >= 0 ? alg.EffectiveSeed : null;
+
+      var tasks = batches.Select(async (batch, b) => {
+        if (b >= allowed) {
+          counters.AddError("request budget exhausted");
+          return new List<VariationCandidate>();
+        }
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try {
-          if (Interlocked.Increment(ref requestsSent) > Options.MaxRequests) {
-            Interlocked.Decrement(ref requestsSent);
-            counters.AddError("request budget exhausted");
-            return new List<VariationCandidate>();
-          }
           Interlocked.Increment(ref counters.Requests);
           var userPrompt = sharedContext + BuildTargetSection(snapshot, texts, batch);
           var response = await llm.GetResponseAsync(
             [new ChatMessage(ChatRole.System, systemPrompt), new ChatMessage(ChatRole.User, userPrompt)],
-            new ChatOptions { MaxOutputTokens = Options.MaxOutputTokens, Temperature = Options.Temperature }, ct).ConfigureAwait(false);
+            new ChatOptions {
+              MaxOutputTokens = Options.MaxOutputTokens, Temperature = Options.Temperature,
+              Seed = baseSeed is long s ? RequestSeed(s, snapshot.Generation, b) : null
+            }, ct).ConfigureAwait(false);
           return ParseBatch(CompletedText(response), batch, snapshot, texts, grammar, profile, counters);
         } catch (Exception ex) when (ex is not OperationCanceledException) {
           // One failing batch (HTTP error, truncated output, ...) must not discard the others.

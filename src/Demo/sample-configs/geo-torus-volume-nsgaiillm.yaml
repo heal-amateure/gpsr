@@ -17,7 +17,7 @@ algorithm:
   # population variation
   variationInjectionRate: 0.05           # fraction of offspring taken from the LLM proposals
   populationVariationInterval: 5         # ask the LLM every 5 generations
-  waitForPopulationVariation: false      # true = reproducible with a deterministic LLM, but slower
+  waitForPopulationVariation: false      # only with seed < 0; with seed >= 0 the run always waits for the LLM
 
   # gp hyperparameters
   generations: 200

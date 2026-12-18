@@ -198,27 +198,68 @@ namespace GPSR.Tests.Llm {
       Assert.Equal(reference.EvaluationCount, withEmptyVariator.EvaluationCount);
     }
 
-    // With a variator that waits and always gives the same answer, only the seed may matter.
-    [Fact]
-    public void NSGAIILLM_IsDeterministicForEveryDegreeOfParallelism() {
-      NSGAIILLM Run(int degreeOfParallelism) {
+    // With a variator that always gives the same answer, only the seed may matter: with Seed >= 0 the
+    // run waits for the (here deliberately slow) variator even without WaitForPopulationVariation.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NSGAIILLM_IsDeterministicForEveryDegreeOfParallelism(bool waitForPopulationVariation) {
+      NSGAIILLM Run(int degreeOfParallelism, int delayMs) {
         var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 6);
-        config.PopulationVariator = new LlmPopulationVariator(new FakeChatClient(MutateEveryTarget)).VariateAsync;
+        var variator = new LlmPopulationVariator(new FakeChatClient(MutateEveryTarget)).VariateAsync;
+        config.PopulationVariator = async (alg, snapshot, ct) => {
+          await System.Threading.Tasks.Task.Delay(delayMs, ct);
+          return await variator(alg, snapshot, ct);
+        };
         config.VariationInjectionRate = 0.3;
-        config.WaitForPopulationVariation = true;
+        config.WaitForPopulationVariation = waitForPopulationVariation;
         config.MaxDegreeOfParallelism = degreeOfParallelism;
+        Assert.True(config.WaitsForPopulationVariation);
         var alg = new NSGAIILLM(config);
         Fit(alg);
         return alg;
       }
 
-      var sequential = Run(1);
-      var parallel = Run(-1);
+      var sequential = Run(1, 0);
+      var parallel = Run(-1, 30);
       Assert.True(sequential.VariationFeedback.Injected > 0);
       Assert.Equal(sequential.VariationFeedback.Injected, parallel.VariationFeedback.Injected);
       Assert.Equal(sequential.BestProgramRPN, parallel.BestProgramRPN);
       Assert.Equal(sequential.MeanLength, parallel.MeanLength);
       Assert.Equal(sequential.EvaluationCount, parallel.EvaluationCount);
+    }
+
+    [Fact]
+    public void Variator_SendsReproducibleSeedsOnlyForFixedAlgorithmSeed() {
+      long?[] Seeds(int seed) {
+        var fake = new FakeChatClient(MutateEveryTarget);
+        var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 3);
+        config.Seed = seed;
+        config.PopulationVariator = new LlmPopulationVariator(fake, new LlmVariatorOptions { BatchSize = 10 }).VariateAsync;
+        config.WaitForPopulationVariation = true;
+        Fit(new NSGAIILLM(config));
+        return fake.Seeds.Order().ToArray();
+      }
+
+      var first = Seeds(5);
+      Assert.NotEmpty(first);
+      Assert.All(first, s => Assert.NotNull(s));
+      Assert.Equal(first.Length, first.Distinct().Count()); // one per generation and batch
+      Assert.Equal(first, Seeds(5));
+      Assert.All(Seeds(-1), s => Assert.Null(s));
+    }
+
+    [Fact]
+    public void Variator_RequestBudgetIsSpentInBatchOrder() {
+      var fake = new FakeChatClient(MutateEveryTarget);
+      var variator = new LlmPopulationVariator(fake, new LlmVariatorOptions { BatchSize = 5, MaxRequests = 2, MaxConcurrentRequests = 4 });
+      var config = Configure(new NSGAIILLMAlgorithmConfiguration(), generations: 3);
+      config.PopulationVariator = variator.VariateAsync;
+      config.WaitForPopulationVariation = true;
+      Fit(new NSGAIILLM(config));
+
+      Assert.Equal(2, variator.RequestsSent);
+      Assert.Equal(2, fake.Prompts.Count);
     }
 
     [Fact]
@@ -275,10 +316,12 @@ namespace GPSR.Tests.Llm {
 
     private sealed class FakeChatClient(Func<string, string> respond) : IChatClient {
       public System.Collections.Concurrent.ConcurrentQueue<string> Prompts { get; } = new();
+      public System.Collections.Concurrent.ConcurrentQueue<long?> Seeds { get; } = new();
 
       public System.Threading.Tasks.Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) {
         var prompt = messages.Last(m => m.Role == ChatRole.User).Text;
         Prompts.Enqueue(prompt);
+        Seeds.Enqueue(options?.Seed);
         var response = new ChatResponse(new ChatMessage(ChatRole.Assistant, respond(prompt))) { FinishReason = ChatFinishReason.Stop };
         return System.Threading.Tasks.Task.FromResult(response);
       }
